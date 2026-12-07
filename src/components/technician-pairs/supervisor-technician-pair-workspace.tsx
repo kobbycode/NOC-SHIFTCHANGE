@@ -39,6 +39,85 @@ interface TechnicianIdentity {
   fullName: string;
 }
 
+interface ManagedTechnicianAccount {
+  uid: string;
+  fullName: string;
+  status: string;
+  mustChangePassword: boolean;
+  statusOperationPending: boolean;
+}
+
+interface ManagedAccountsResponse {
+  users?: Array<{
+    uid?: unknown;
+    fullName?: unknown;
+    role?: unknown;
+    status?: unknown;
+    mustChangePassword?: unknown;
+    statusOperationPending?: unknown;
+  }>;
+}
+
+/**
+ * Reads the technician accounts the acting supervisor is allowed to see so
+ * the page can explain why a technician is missing from the pairing
+ * dropdown. A failure here must never break the pairing workspace itself.
+ */
+async function getManagedTechnicianAccounts(): Promise<
+  ManagedTechnicianAccount[]
+> {
+  try {
+    const response = await fetch("/api/admin/users", {
+      method: "GET",
+      credentials: "same-origin",
+      cache: "no-store",
+    });
+
+    if (!response.ok) {
+      return [];
+    }
+
+    const data =
+      (await response.json()) as ManagedAccountsResponse;
+
+    if (!Array.isArray(data.users)) {
+      return [];
+    }
+
+    const accounts: ManagedTechnicianAccount[] = [];
+
+    for (const user of data.users) {
+      if (user.role !== "technician") continue;
+      if (typeof user.uid !== "string" || !user.uid) continue;
+
+      accounts.push({
+        uid: user.uid,
+
+        fullName:
+          typeof user.fullName === "string" &&
+          user.fullName.trim().length > 0
+            ? user.fullName.trim()
+            : "Unnamed technician",
+
+        status:
+          typeof user.status === "string"
+            ? user.status
+            : "unknown",
+
+        mustChangePassword:
+          user.mustChangePassword === true,
+
+        statusOperationPending:
+          user.statusOperationPending === true,
+      });
+    }
+
+    return accounts;
+  } catch {
+    return [];
+  }
+}
+
 function formatTimestamp(
   value: string
 ): string {
@@ -71,6 +150,11 @@ export function SupervisorTechnicianPairWorkspace() {
     technicians,
     setTechnicians,
   ] = useState<TechnicianIdentity[]>([]);
+
+  const [
+    accounts,
+    setAccounts,
+  ] = useState<ManagedTechnicianAccount[]>([]);
 
   const [
     loading,
@@ -136,7 +220,8 @@ export function SupervisorTechnicianPairWorkspace() {
         return Promise.all([
               getTechnicianPairs(),
               getEligibleTechnicians(),
-            ]).then(([pairResult, technicianResult]) => {
+              getManagedTechnicianAccounts(),
+            ]).then(([pairResult, technicianResult, accountResult]) => {
 
           if (requestId !== workspaceRequestId.current) return;
 
@@ -147,6 +232,8 @@ export function SupervisorTechnicianPairWorkspace() {
           setTechnicians(
             technicianResult.technicians
           );
+
+          setAccounts(accountResult);
 
           setFirstTechnicianUid(
             (current) =>
@@ -238,6 +325,67 @@ export function SupervisorTechnicianPairWorkspace() {
 
   const hasTwoEligibleTechnicians =
     technicians.length >= 2;
+
+  const technicianReadiness = useMemo(() => {
+    const activePairMembers = pairs.filter(
+      (pair) => pair.status === TECHNICIAN_PAIR_STATUSES.ACTIVE
+    );
+
+    const pairedUids = new Set<string>();
+    const pairedNames: string[] = [];
+
+    for (const pair of activePairMembers) {
+      pair.technicians.forEach((member, index) => {
+        pairedUids.add(
+          pair.technicianIds[index] ?? member.uid
+        );
+        pairedNames.push(member.fullName);
+      });
+    }
+
+    const eligibleUids = new Set(
+      technicians.map((technician) => technician.uid)
+    );
+
+    const pendingPassword: string[] = [];
+    const inactive: string[] = [];
+    const busy: string[] = [];
+
+    for (const account of accounts) {
+      if (eligibleUids.has(account.uid)) continue;
+      if (pairedUids.has(account.uid)) continue;
+
+      if (account.status !== "active") {
+        inactive.push(account.fullName);
+        continue;
+      }
+
+      if (account.statusOperationPending) {
+        busy.push(account.fullName);
+        continue;
+      }
+
+      if (account.mustChangePassword) {
+        pendingPassword.push(account.fullName);
+        continue;
+      }
+    }
+
+    const sortNames = (values: string[]) =>
+      Array.from(new Set(values)).sort((a, b) =>
+        a.localeCompare(b)
+      );
+
+    return {
+      ready: sortNames(
+        technicians.map((technician) => technician.fullName)
+      ),
+      pendingPassword: sortNames(pendingPassword),
+      paired: sortNames(pairedNames),
+      inactive: sortNames(inactive),
+      busy: sortNames(busy),
+    };
+  }, [accounts, pairs, technicians]);
 
   const selectionIsValid =
     firstTechnicianUid.length > 0 &&
@@ -458,17 +606,99 @@ export function SupervisorTechnicianPairWorkspace() {
         </div>
 
         {!hasTwoEligibleTechnicians ? (
-          <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-            At least two eligible technicians are required to
-            create a permanent pair. Add technicians first in{" "}
-            <Link
-              href="/supervisor/technicians"
-              className="font-medium underline"
-            >
-              Technician Management
-            </Link>
-            . Newly created technicians must sign in and change
-            their initial password before they become eligible.
+          <div className="mt-4 space-y-4">
+            <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+              At least two eligible technicians are required to
+              create a permanent pair. Add technicians first in{" "}
+              <Link
+                href="/supervisor/technicians"
+                className="font-medium underline"
+              >
+                Technician Management
+              </Link>
+              . Newly created technicians must sign in and change
+              their initial password before they become eligible.
+            </div>
+
+            <div className="rounded-lg border border-[var(--border)] bg-[var(--elevated)] p-4">
+              <h4 className="text-sm font-semibold text-slate-900">
+                Technician readiness
+              </h4>
+
+              <dl className="mt-3 space-y-2 text-sm">
+                <div className="flex flex-wrap gap-x-2">
+                  <dt className="font-medium text-slate-700">
+                    Ready to pair (
+                    {technicianReadiness.ready.length}):
+                  </dt>
+
+                  <dd className="text-slate-600">
+                    {technicianReadiness.ready.length > 0
+                      ? technicianReadiness.ready.join(", ")
+                      : "None yet"}
+                  </dd>
+                </div>
+
+                {technicianReadiness.pendingPassword
+                  .length > 0 ? (
+                  <div className="flex flex-wrap gap-x-2">
+                    <dt className="font-medium text-slate-700">
+                      Waiting for first password change (
+                      {
+                        technicianReadiness.pendingPassword
+                          .length
+                      }
+                      ):
+                    </dt>
+
+                    <dd className="text-slate-600">
+                      {technicianReadiness.pendingPassword.join(
+                        ", "
+                      )}
+                    </dd>
+                  </div>
+                ) : null}
+
+                {technicianReadiness.paired.length > 0 ? (
+                  <div className="flex flex-wrap gap-x-2">
+                    <dt className="font-medium text-slate-700">
+                      Already in a permanent pair (
+                      {technicianReadiness.paired.length}):
+                    </dt>
+
+                    <dd className="text-slate-600">
+                      {technicianReadiness.paired.join(", ")}
+                    </dd>
+                  </div>
+                ) : null}
+
+                {technicianReadiness.inactive.length > 0 ? (
+                  <div className="flex flex-wrap gap-x-2">
+                    <dt className="font-medium text-slate-700">
+                      Blocked or revoked (
+                      {technicianReadiness.inactive.length}):
+                    </dt>
+
+                    <dd className="text-slate-600">
+                      {technicianReadiness.inactive.join(", ")}
+                    </dd>
+                  </div>
+                ) : null}
+
+                {technicianReadiness.busy.length > 0 ? (
+                  <div className="flex flex-wrap gap-x-2">
+                    <dt className="font-medium text-slate-700">
+                      Account operation in progress (
+                      {technicianReadiness.busy.length}):
+                    </dt>
+
+                    <dd className="text-slate-600">
+                      {technicianReadiness.busy.join(", ")}
+                    </dd>
+                  </div>
+                ) : null}
+              </dl>
+            </div>
           </div>
         ) : (
           <form
