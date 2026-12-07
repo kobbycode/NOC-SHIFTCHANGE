@@ -139,7 +139,7 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  // Check the administrator's server-side session.
+  // Check the acting manager's server-side session.
   const administrator = await getCurrentUser();
 
   if (!administrator) {
@@ -149,7 +149,10 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  if (administrator.role !== "admin") {
+  if (
+    administrator.role !== "admin" &&
+    administrator.role !== "supervisor"
+  ) {
     return respond(
       getErrorMessage("FORBIDDEN"),
       403
@@ -189,11 +192,23 @@ export async function POST(request: NextRequest) {
     role,
   } = validation.data;
 
+  // Supervisors may provision technician accounts only.
+  // Role escalation stays restricted to administrators.
+  if (
+    administrator.role === "supervisor" &&
+    role !== "technician"
+  ) {
+    return respond(
+      "Supervisors can only create technician accounts.",
+      403
+    );
+  }
+
   const auth = getAdminAuth();
   const firestore = getAdminFirestore();
 
-  // Verify the administrator has not been disabled
-  // or blocked since the session was checked.
+  // Verify the authorizing manager has not been
+  // disabled or blocked since the session was checked.
   try {
     const [adminAccount, adminProfile] =
       await Promise.all([
@@ -208,7 +223,7 @@ export async function POST(request: NextRequest) {
       adminAccount.disabled ||
       !adminProfile.exists ||
       adminProfile.data()?.status !== "active" ||
-      adminProfile.data()?.role !== "admin" ||
+      adminProfile.data()?.role !== administrator.role ||
       adminProfile.data()?.statusOperation != null ||
       adminProfile.data()?.mustChangePassword === true
     ) {
@@ -286,7 +301,9 @@ export async function POST(request: NextRequest) {
       targetRole: role,
       createdAt: FieldValue.serverTimestamp(),
       details:
-        "Administrator created a new user account.",
+        administrator.role === "admin"
+          ? "Administrator created a new user account."
+          : "Supervisor created a new technician account.",
     });
 
     await batch.commit();
@@ -388,7 +405,10 @@ export async function GET() {
     );
   }
 
-  if (administrator.role !== "admin") {
+  if (
+    administrator.role !== "admin" &&
+    administrator.role !== "supervisor"
+  ) {
     return NextResponse.json(
       {
         error:
@@ -425,6 +445,14 @@ const users: ManagedUser[] = [];
 
     for (const document of snapshot.docs) {
       const data = document.data();
+
+      // Supervisors can only see technician accounts.
+      if (
+        administrator.role === "supervisor" &&
+        data.role !== "technician"
+      ) {
+        continue;
+      }
 
       if (
         !isUserRole(data.role) ||

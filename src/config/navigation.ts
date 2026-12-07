@@ -24,6 +24,7 @@ import {
   Settings,
   Inbox,
   FileSearch,
+  UserPlus,
 } from "lucide-react";
 
 export interface NavigationItem {
@@ -101,6 +102,12 @@ export const SUPERVISOR_NAVIGATION: NavigationItem[] = [
     label: "Technician Pairs",
     href: "/supervisor/technician-pairs",
     icon: Users,
+    implemented: true,
+  },
+  {
+    label: "Technicians",
+    href: "/supervisor/technicians",
+    icon: UserPlus,
     implemented: true,
   },
   {

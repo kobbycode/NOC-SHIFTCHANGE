@@ -86,6 +86,9 @@ function fixture(overrides = {}) {
     },
   };
 }
+const supervisorSession = { uid: "supervisor", role: "supervisor", mustChangePassword: false };
+const supervisorProfile = { status: "active", role: "supervisor", mustChangePassword: false };
+
 for (const role of ["technician", "supervisor", "admin"]) test(`administrator provisions ${role} with explicit inactive cleanup state and mandatory password change`, async () => {
   const f = fixture(), result = await f.create(role); assert.equal(result.status, 201);
   const profile = f.writes.find(write => write.path === "users/new-account").data;
@@ -93,6 +96,40 @@ for (const role of ["technician", "supervisor", "admin"]) test(`administrator pr
   assert.equal(profile.mustChangePassword, true); assert.equal(profile.status, "active"); assert.equal(profile.createdBy, "administrator"); assert.equal(profile.role, role);
   assert.equal(f.authCalls[0].disabled, true);
   assert.ok(!JSON.stringify({ writes: f.writes, response: result }).includes("synthetic-initial-password"));
+});
+test("supervisor provisions a technician account only", async () => {
+  const f = fixture({ session: supervisorSession, adminProfile: supervisorProfile });
+  const result = await f.create("technician");
+  assert.equal(result.status, 201);
+  const profile = f.writes.find(write => write.path === "users/new-account").data;
+  assert.equal(profile.role, "technician");
+  assert.equal(profile.status, "active");
+  assert.equal(profile.mustChangePassword, true);
+  assert.equal(profile.createdBy, "supervisor");
+  const audit = f.writes.find(write => write.path.startsWith("audit_logs/")).data;
+  assert.equal(audit.action, "USER_CREATED");
+  assert.equal(audit.actorUid, "supervisor");
+  assert.match(audit.details, /Supervisor created/);
+});
+for (const role of ["supervisor", "admin"]) test(`supervisor cannot provision a ${role} account`, async () => {
+  const f = fixture({ session: supervisorSession, adminProfile: supervisorProfile });
+  const result = await f.create(role);
+  assert.equal(result.status, 403);
+  assert.equal(f.provisioningCalls.length, 0);
+  assert.equal(f.authCalls.length, 0);
+  assert.equal(f.writes.length, 0);
+});
+test("supervisor provisioning rejects a fresh profile whose role no longer matches the session", async () => {
+  const f = fixture({ session: supervisorSession, adminProfile: { status: "active", role: "admin", mustChangePassword: false } });
+  assert.equal((await f.create("technician")).status, 403);
+  assert.equal(f.provisioningCalls.length, 0);
+  assert.equal(f.writes.length, 0);
+});
+test("supervisor cannot provision while a password change is required", async () => {
+  const f = fixture({ session: { ...supervisorSession, mustChangePassword: true }, adminProfile: supervisorProfile });
+  assert.equal((await f.create("technician")).status, 403);
+  assert.equal(f.provisioningCalls.length, 0);
+  assert.equal(f.writes.length, 0);
 });
 test("unverified request origin cannot provision an account or profile", async () => {
   const f = fixture(); assert.equal((await f.create("technician", "https://other.test")).status, 403); assert.equal(f.writes.length, 0); assert.equal(f.authCalls.length, 0);
@@ -164,8 +201,31 @@ test("GET lists users for an authorized administrator after the password-change 
   assert.equal(result.body.users[0].uid, "technician-1");
   assert.equal(f.listReads, 1);
 });
+test("GET lists only technician accounts for a supervisor", async () => {
+  const f = fixture({
+    session: supervisorSession,
+    adminProfile: supervisorProfile,
+    listedUsers: [
+      { uid: "technician-1", fullName: "Alex Technician", email: "alex@example.test", role: "technician", status: "active" },
+      { uid: "supervisor-1", fullName: "Sam Supervisor", email: "sam@example.test", role: "supervisor", status: "active" },
+      { uid: "admin-1", fullName: "Avery Admin", email: "avery@example.test", role: "admin", status: "active" },
+    ],
+  });
+  const result = await f.list();
+  assert.equal(result.status, 200);
+  assert.equal(result.body.total, 1);
+  assert.equal(result.body.users[0].uid, "technician-1");
+});
+test("GET denies a supervisor who must change their password", async () => {
+  const f = fixture({
+    session: { ...supervisorSession, mustChangePassword: true },
+    adminProfile: supervisorProfile,
+    listedUsers: [{ uid: "technician-1", fullName: "Alex Technician", email: "alex@example.test", role: "technician", status: "active" }],
+  });
+  assert.equal((await f.list()).status, 403);
+  assert.equal(f.listReads, 0);
+});
 for (const [label, session, status] of [
-  ["non-administrator", { uid: "supervisor", role: "supervisor", mustChangePassword: false }, 403],
   ["technician", { uid: "technician", role: "technician", mustChangePassword: false }, 403],
   ["unauthenticated", null, 401],
 ]) {

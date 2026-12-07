@@ -58,7 +58,14 @@ function statusLabel(status: AppUser["status"]) {
   }
 }
 
-export function UserManagement() {
+type UserManagementVariant = "admin" | "supervisor";
+
+export function UserManagement({
+  variant = "admin",
+}: {
+  variant?: UserManagementVariant;
+}) {
+  const isAdministrator = variant === "admin";
   const createDialog = useRef<HTMLDialogElement>(null);
   const [users, setUsers] = useState<ManagedUser[]>([]);
   const [form, setForm] = useState<CreateUserForm>(initialForm);
@@ -197,7 +204,10 @@ export function UserManagement() {
           "Content-Type": "application/json",
         },
         credentials: "same-origin",
-        body: JSON.stringify(form),
+        body: JSON.stringify({
+          ...form,
+          role: isAdministrator ? form.role : "technician",
+        }),
       });
 
       const result = await response.json();
@@ -207,7 +217,9 @@ export function UserManagement() {
       }
 
       setSuccess(
-        "User account created successfully. Provide the initial login credentials to the employee through an approved secure channel.",
+        isAdministrator
+          ? "User account created successfully. Provide the initial login credentials to the employee through an approved secure channel."
+          : "Technician account created successfully. Provide the initial login credentials through an approved secure channel. The technician must sign in and change their password before they can be paired or scheduled.",
       );
 
       closeCreateDialog();
@@ -327,13 +339,15 @@ export function UserManagement() {
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <p className="text-xs font-semibold tracking-wider text-[var(--muted)] uppercase">
-            Administration
+            {isAdministrator ? "Administration" : "Supervisor"}
           </p>
           <h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">
-            User Management
+            {isAdministrator ? "User Management" : "Technician Management"}
           </h1>
           <p className="mt-2 text-sm text-[var(--muted)]">
-            Manage administrator, supervisor, and technician accounts.
+            {isAdministrator
+              ? "Manage administrator, supervisor, and technician accounts."
+              : "Create and review technician accounts for pairing and shift scheduling."}
           </p>
         </div>
 
@@ -344,7 +358,7 @@ export function UserManagement() {
           className="btn-accent inline-flex min-h-11 items-center gap-2 rounded-lg px-4 text-sm font-semibold"
         >
           <UserPlus size={17} aria-hidden="true" />
-          Add user
+          {isAdministrator ? "Add user" : "Add technician"}
         </button>
       </header>
 
@@ -409,7 +423,8 @@ export function UserManagement() {
                 const setupClass = user.mustChangePassword
                   ? "rounded-full bg-blue-100 px-2 py-1 text-blue-700 dark:bg-blue-950 dark:text-blue-300"
                   : "text-[var(--muted)]";
-                const canChangeStatus = user.role === "technician" &&
+                const canChangeStatus = isAdministrator &&
+                  user.role === "technician" &&
                   user.accountStatusTestEligible &&
                   (user.status === "active" || user.status === "blocked");
                 const action = user.status === "active" ? "block" : "unblock";
@@ -492,7 +507,9 @@ export function UserManagement() {
           <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-[var(--accent)] text-[var(--accent-foreground)]">
             <UserPlus size={19} aria-hidden="true" />
           </span>
-          <h2 id="add-user-title" className="text-lg font-semibold">Add user</h2>
+          <h2 id="add-user-title" className="text-lg font-semibold">
+            {isAdministrator ? "Add user" : "Add technician"}
+          </h2>
         </div>
 
         <form onSubmit={handleCreateUser} className="space-y-4">
@@ -547,23 +564,32 @@ export function UserManagement() {
               Account role
             </label>
 
-            <select
-              id="role"
-              value={form.role}
-              onChange={(event) =>
-                setForm({
-                  ...form,
-                  role: event.target.value as UserRole,
-                })
-              }
-              className={`${styles.roleSelect} min-h-12 w-full rounded-lg border border-[var(--border)] px-4 py-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--foreground)]`}
-            >
-              <option value="technician">Technician</option>
+            {isAdministrator ? (
+              <select
+                id="role"
+                value={form.role}
+                onChange={(event) =>
+                  setForm({
+                    ...form,
+                    role: event.target.value as UserRole,
+                  })
+                }
+                className={`${styles.roleSelect} min-h-12 w-full rounded-lg border border-[var(--border)] px-4 py-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--foreground)]`}
+              >
+                <option value="technician">Technician</option>
 
-              <option value="supervisor">Supervisor</option>
+                <option value="supervisor">Supervisor</option>
 
-              <option value="admin">Administrator</option>
-            </select>
+                <option value="admin">Administrator</option>
+              </select>
+            ) : (
+              <p
+                id="role"
+                className="min-h-12 rounded-lg border border-[var(--border)] bg-[var(--elevated)] px-4 py-3 text-sm"
+              >
+                Technician
+              </p>
+            )}
           </div>
 
           <div>

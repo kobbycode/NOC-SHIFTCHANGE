@@ -9,6 +9,8 @@ import {
   useState,
 } from "react";
 
+import Link from "next/link";
+
 import type {
   TechnicianPair,
 } from "@/types/technician-pair";
@@ -458,7 +460,15 @@ export function SupervisorTechnicianPairWorkspace() {
         {!hasTwoEligibleTechnicians ? (
           <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
             At least two eligible technicians are required to
-            create a permanent pair.
+            create a permanent pair. Add technicians first in{" "}
+            <Link
+              href="/supervisor/technicians"
+              className="font-medium underline"
+            >
+              Technician Management
+            </Link>
+            . Newly created technicians must sign in and change
+            their initial password before they become eligible.
           </div>
         ) : (
           <form
