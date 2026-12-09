@@ -172,7 +172,7 @@ async function recordBroadcasts(f) {
   for (const [i, stationId] of ["joy-fm", "adom-fm", "asempa-fm", "hitz-fm"].entries()) {
     await recordShiftOperation(actor, f.outgoing, { details: { kind: "broadcast", occurredAt: at(1 + i), stationId, status: "on_air", remarks: "" } });
   }
-  await recordShiftOperation(actor, f.outgoing, { details: { kind: "outside_broadcast", occurredAt: at(5), title: "Outside feed", location: "Accra mall", runningStatus: "ended", technicalIssues: "None", actionTaken: "Monitored.", status: "resolved", remarks: "", linkedTaskId: null } });
+  await recordShiftOperation(actor, f.outgoing, { details: { kind: "outside_broadcast", occurredAt: at(5), title: "Outside feed", location: "Accra mall", runningStatus: "ended", technicalIssues: "None", remarks: "" } });
 }
 
 const initInput = (f) => ({ outgoingShiftId: f.outgoing, actorUid: f.out[0], incomingPermanentPairId: f.inPair, shiftType: "morning", scheduledStart: f.inStart, scheduledEnd: f.inEnd, idempotencyKey: `key-${randomUUID()}` });

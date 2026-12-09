@@ -119,7 +119,7 @@ async function recordBroadcasts(f, { withClockOut = true } = {}) {
   for (const [i, stationId] of ["joy-fm", "adom-fm", "asempa-fm", "hitz-fm"].entries()) {
     await recordShiftOperation(actor, f.outgoing, { details: { kind: "broadcast", occurredAt: at(1 + i), stationId, status: "on_air", remarks: "" } });
   }
-  await recordShiftOperation(actor, f.outgoing, { details: { kind: "outside_broadcast", occurredAt: at(5), title: "Outside van feed", location: "Accra mall", runningStatus: "ended", technicalIssues: "None", actionTaken: "Monitored handoff.", status: "resolved", remarks: "", linkedTaskId: null } });
+  await recordShiftOperation(actor, f.outgoing, { details: { kind: "outside_broadcast", occurredAt: at(5), title: "Outside van feed", location: "Accra mall", runningStatus: "ended", technicalIssues: "None", remarks: "" } });
   if (withClockOut) await ref("shift_attendance", `${f.outgoing}_${f.out[0]}`).update({ clockOut: f.outEnd, updatedAt: f.outEnd });
 }
 

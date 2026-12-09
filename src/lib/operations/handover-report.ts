@@ -61,7 +61,7 @@ export async function readHandoverReportContent(transaction:Transaction,shiftId:
   for(const item of readiness.blockers)blockers.push(`Pending task ${item.taskId}: ${item.reason.replaceAll("_"," ")}`);
   const warnings=[];
   if(operations.latest.every(item=>item.kind!=="incident"))warnings.push("No fault or technical activity records were submitted. This is not a declaration of no faults.");
-  for(const row of attendance){if(!row.evidence)warnings.push(`Attendance missing: ${row.name??row.uid}`);if(row.hoursWorked===null)warnings.push(`Hours worked cannot be determined: ${row.name??row.uid}`);}
+  for(const row of attendance){if(!row.evidence)warnings.push(`Attendance missing: ${row.name??"an unnamed technician"}`);if(row.hoursWorked===null)warnings.push(`Hours worked cannot be determined: ${row.name??"an unnamed technician"}`);}
   if([...people.values()].some(name=>name===null))warnings.push("One or more staff names are missing from authoritative account profiles.");
   if(!aggregate)warnings.push("Incoming permanent pair has not been reserved.");
   return {schema:"handover-report-v1",staff:{shiftId,shiftDate:shift.scheduledStart.slice(0,10),shiftType:shift.shiftType,

@@ -5,6 +5,7 @@ import { RecordPageNotice } from "@/components/dashboards/record-page-notice";
 import { getCurrentUser } from "@/lib/auth/session";
 
 import { formatDateTime, humanize } from "@/lib/format";
+import { StationLogo } from "@/components/stations/station-logo";
 
 import { AssignmentOperationError } from "@/lib/operations/assignment-transaction";
 
@@ -174,7 +175,9 @@ export default async function TechnicianEquipmentPage() {
             <tbody>
               {view.stations.map((station) => (
                 <tr key={station.name} className="border-t border-[var(--border)]">
-                  <td className="px-3 py-3 font-medium">{station.name}</td>
+                  <td className="px-3 py-3">
+                    <StationLogo stationId="" stationName={station.name} compact />
+                  </td>
                   <td className="px-3 py-3">
                     <span
                       className={`rounded-full px-2.5 py-1 text-xs font-medium ${broadcastTone(

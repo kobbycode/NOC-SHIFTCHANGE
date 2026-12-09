@@ -427,8 +427,8 @@ const broadcastObservation = (stationId) => ({
 const outsideBroadcast = () => ({
   kind: "outside_broadcast", title: "Community event", location: "Accra",
   occurredAt: new Date().toISOString(), runningStatus: "running",
-  technicalIssues: "Backup uplink required", actionTaken: "Backup enabled",
-  status: "monitoring", remarks: "Producer notified", linkedTaskId: null,
+  technicalIssues: "Backup uplink required",
+  remarks: "Producer notified",
 });
 
 async function reviewed(outgoingShiftId) {

@@ -57,10 +57,12 @@ import {
   type HandoverReviewProjection,
   type HandoverReviewQueueItem,
   type HandoverReviewReason,
+  type HandoverReviewRecoveryCandidate,
   type HandoverReviewVerificationStatus,
 } from "@/types/handover-admin-review";
 import { getAdminFirestore } from "@/lib/firebase/admin";
 import { getOperationalCollections } from "./collections";
+import { readUserDisplayNames } from "./user-display-names";
 import {
   assertEqualHandoverAggregate,
   createEqualHandoverDocumentId,
@@ -1197,6 +1199,7 @@ export async function buildHandoverReviewProjection(input: {
     applications: applicationProjections,
     absences: aggregate.absences.map((item) => ({
       technicianUid: item.technicianUid,
+      fullName: participantNames.get(item.technicianUid) ?? null,
       absenceType: item.absenceType,
       reason: item.reason,
       recordedBy: item.recordedBy,
@@ -1287,6 +1290,54 @@ export async function readHandoverReviewCase(input: {
     nowIso: input.nowIso,
     caseRecord,
     decisions,
+  });
+}
+
+// Recovery lookup is name-based: administrators choose a handover by shift and
+// technician names instead of typing an internal document reference. Unreadable
+// aggregates are skipped rather than guessed at; the detail lookup still reports
+// them precisely when selected by another route.
+export async function listHandoverRecoveryCandidates(): Promise<
+  HandoverReviewRecoveryCandidate[]
+> {
+  const { equalHandoversV2 } = getOperationalCollections();
+  const snapshot = await equalHandoversV2
+    .orderBy("identity.scheduledStart", "desc")
+    .limit(100)
+    .get();
+
+  const readable: { documentId: string; aggregate: EqualHandoverAggregate }[] = [];
+  for (const document of snapshot.docs) {
+    try {
+      readable.push({
+        documentId: document.id,
+        aggregate: assertEqualHandoverAggregate(document.data()),
+      });
+    } catch {
+      // A stalled record that no longer validates is exactly what the direct
+      // detail lookup exists for; omit it from the friendly list.
+    }
+  }
+
+  const names = await readUserDisplayNames(
+    readable.flatMap(({ aggregate }) => [
+      ...aggregate.identity.outgoingTechnicianIds,
+      ...aggregate.identity.incomingTechnicianIds,
+    ]),
+  );
+
+  return readable.map(({ documentId, aggregate }) => {
+    const identity = aggregate.identity;
+    const nameOf = (uid: string) => names.get(uid) ?? "Unnamed technician";
+    return {
+      handoverDocumentId: documentId,
+      shiftType: identity.shiftType,
+      scheduledStart: identity.scheduledStart,
+      scheduledEnd: identity.scheduledEnd,
+      lifecycleStatus: aggregate.lifecycleStatus,
+      outgoingNames: identity.outgoingTechnicianIds.map(nameOf),
+      incomingNames: identity.incomingTechnicianIds.map(nameOf),
+    };
   });
 }
 

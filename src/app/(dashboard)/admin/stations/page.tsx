@@ -3,6 +3,7 @@ import { getCurrentUser } from "@/lib/auth/session";
 import { formatDateTime, humanize } from "@/lib/format";
 
 import { getStationDirectory } from "@/lib/operations/station-directory";
+import { StationLogo } from "@/components/stations/station-logo";
 
 export const dynamic = "force-dynamic";
 
@@ -101,8 +102,12 @@ export default async function AdminStationsPage() {
               className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 text-[var(--foreground)]"
             >
               <div className="flex items-start justify-between gap-3">
-                <h3 className="min-w-0 break-words text-lg font-semibold">
-                  {station.name}
+                <h3 className="min-w-0">
+                  <StationLogo
+                    stationId={station.stationId}
+                    stationName={station.name}
+                    className="text-lg"
+                  />
                 </h3>
 
                 <span

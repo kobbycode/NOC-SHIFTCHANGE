@@ -1,7 +1,6 @@
 import { initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
-import { randomBytes } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 
@@ -10,7 +9,17 @@ if (process.env.FIREBASE_PROJECT_ID !== projectId || process.env.NEXT_PUBLIC_FIR
 await mkdir(".demo", { recursive: true });
 try { await readFile(".demo/presentation.json"); throw new Error("Demo already prepared. Use existing local reference; no records were overwritten."); } catch (error) { if (error.code !== "ENOENT") throw error; }
 const app = initializeApp({ projectId }), auth = getAuth(app), db = getFirestore(app);
-const password = () => `Demo-${randomBytes(18).toString("base64url")}!`;
+// Presentation-only personas. These accounts exist solely in the local
+// demo-shiftchange-v2 Authentication and Firestore emulators; no production
+// identity is created or modified.
+const PEOPLE = [
+  ["Administrator", "admin", "Nana Kwesi Boateng", "admin@shiftchange.test", "AdminShift#2026"],
+  ["Supervisor", "supervisor", "Akosua Mensah", "supervisor@shiftchange.test", "SuperShift#2026"],
+  ["Outgoing Technician A", "technician", "Kwame Asante", "kwame.asante@shiftchange.test", "KwameAsante#2026"],
+  ["Outgoing Technician B", "technician", "Ama Owusu", "ama.owusu@shiftchange.test", "AmaOwusu#2026"],
+  ["Incoming Technician A", "technician", "Yaw Darko", "yaw.darko@shiftchange.test", "YawDarko#2026"],
+  ["Incoming Technician B", "technician", "Abena Sarpong", "abena.sarpong@shiftchange.test", "AbenaSarpong#2026"],
+];
 let credentials;
 try {
   credentials = JSON.parse(await readFile(".demo/credentials.json", "utf8"));
@@ -21,7 +30,8 @@ try {
 } catch (error) {
   if (error.code !== "ENOENT") throw error;
   assert.equal((await db.collection("users").limit(1).get()).size, 0, "Refusing to overwrite existing demo accounts.");
-  credentials = [{ label: "Administrator", fullName: "DEMO Administrator", email: "admin@presentation.invalid", role: "admin", password: password() }];
+  const [label, role, fullName, email, password] = PEOPLE[0];
+  credentials = [{ label, fullName, email, role, password }];
   const admin = await auth.createUser({ email: credentials[0].email, password: credentials[0].password, displayName: credentials[0].fullName });
   credentials[0].uid = admin.uid;
   await auth.setCustomUserClaims(admin.uid, { role: "admin" });
@@ -44,19 +54,19 @@ async function api(cookie, path, body) {
 }
 // Persist generated credentials immediately, even if a later setup step fails.
 const adminCookie = await signIn(credentials[0]);
-for (const [label, role, address] of [["Supervisor", "supervisor", "supervisor"], ["Outgoing Technician A", "technician", "outgoing-a"], ["Outgoing Technician B", "technician", "outgoing-b"], ["Incoming Technician A", "technician", "incoming-a"], ["Incoming Technician B", "technician", "incoming-b"]]) {
+for (const [label, role, fullName, email, finalPassword] of PEOPLE.slice(1)) {
   const existing = credentials.find(account => account.label === label);
   if (existing) {
     const profile = (await db.collection("users").doc(existing.uid).get()).data();
     assert.equal(profile?.createdBy, credentials[0].uid); assert.equal(profile?.role, role); assert.equal(profile?.mustChangePassword, false);
     continue;
   }
-  const account = { label, fullName: `DEMO ${label}`, email: `${address}@presentation.invalid`, role, password: password() };
+  const account = { label, fullName, email, role, password: `Temp-${finalPassword}` };
   const created = await api(adminCookie, "/api/admin/users", account);
   account.uid = created.user.uid; credentials.push(account);
   assert.equal((await db.collection("users").doc(account.uid).get()).data().statusOperation, null, "administrator provisioning initializes cleanup metadata");
   await writeFile(".demo/credentials.json", JSON.stringify(credentials, null, 2), { mode: 0o600 });
-  const cookie = await signIn(account), nextPassword = password();
+  const cookie = await signIn(account), nextPassword = finalPassword;
   await api(cookie, "/api/auth/change-password", { currentPassword: account.password, newPassword: nextPassword, confirmPassword: nextPassword });
   account.password = nextPassword;
   await writeFile(".demo/credentials.json", JSON.stringify(credentials, null, 2), { mode: 0o600 });
@@ -75,8 +85,10 @@ const outPair = await pairFor(credentials.slice(2, 4)), inPair = await pairFor(c
 const now = Date.now(), start = new Date(now + 5 * 60000).toISOString(), end = new Date(now + 60 * 60000).toISOString();
 const createdShift = await api(supervisorCookie, "/api/operations/shifts", { shiftType: "morning", permanentPairId: outPair.pair.id, scheduledStart: start, scheduledEnd: end });
 const shiftId = createdShift.shift.id;
-const task = await api(supervisorCookie, "/api/operations/tasks", { title: "DEMO: replace intermittent studio codec patch lead", description: "Intermittent uplink drops. Backup path is stable; incoming shift should replace the lead and monitor primary codec.", priority: "high", shiftId, sectionId: null });
+const task = await api(supervisorCookie, "/api/operations/tasks", { title: "Replace intermittent studio codec patch cable", description: "Intermittent uplink drops. The backup path is stable; the incoming shift should replace the cable and monitor the primary codec.", priority: "high", shiftId, sectionId: null });
 await api(supervisorCookie, `/api/operations/tasks/${task.task.id}/assignments`, { technicianUid: credentials[2].uid, responsibility: "lead" });
-await writeFile(".demo/presentation.json", JSON.stringify({ projectId, origin, shiftId, taskId: task.task.id, outgoingPairId: outPair.pair.id, incomingPairId: inPair.pair.id, incomingStart: new Date(now - 60000).toISOString(), incomingEnd: new Date(now + 8 * 3600000).toISOString(), credentialsReference: ".demo/credentials.json" }, null, 2), { flag: "wx" });
+const verificationTask = await api(supervisorCookie, "/api/operations/tasks", { title: "Verify standby transmitter power and log readings", description: "The standby transmitter was switched in during the codec investigation. Confirm power readings, log the result and leave the record for the incoming team.", priority: "medium", shiftId, sectionId: null });
+await api(supervisorCookie, `/api/operations/tasks/${verificationTask.task.id}/assignments`, { technicianUid: credentials[3].uid, responsibility: "lead" });
+await writeFile(".demo/presentation.json", JSON.stringify({ projectId, origin, shiftId, taskId: task.task.id, secondaryTaskId: verificationTask.task.id, outgoingPairId: outPair.pair.id, incomingPairId: inPair.pair.id, incomingStart: new Date(now - 60000).toISOString(), incomingEnd: new Date(now + 8 * 3600000).toISOString(), credentialsReference: ".demo/credentials.json" }, null, 2), { flag: "wx" });
 console.log("Isolated demo accounts, permanent pairs, scheduled shift and carry-forward task prepared. Credentials: .demo/credentials.json. Scenario: .demo/presentation.json. No passwords or tokens logged.");
 await db.terminate();

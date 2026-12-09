@@ -68,6 +68,7 @@ export interface TaskAssignment {
 
   taskId: string;
   technicianId: string;
+  technicianName?: string;
 
   responsibility: "lead" | "support";
 

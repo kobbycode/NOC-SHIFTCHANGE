@@ -1480,29 +1480,6 @@ export default function TechnicianTaskWorkspace() {
                     </div>
                   )}
 
-                  {/* Task identifier */}
-
-                  <div
-                    className="
-                      mt-4
-                      rounded-xl
-                      bg-[var(--elevated)]
-                      p-3
-                      text-xs
-                      text-[var(--muted)]
-                      dark:bg-slate-900
-                      dark:text-slate-400
-                    "
-                  >
-                    Task ID:{" "}
-                    <span
-                      className="
-                        break-all
-                      "
-                    >
-                      {task.id}
-                    </span>
-                  </div>
                 </article>
               );
             }

@@ -20,7 +20,7 @@ export function HandoverWorkspace({ data, manager }: { data: HandoverWorkspaceDa
         } catch (failure) { setError(failure instanceof Error ? failure.message : "Reservation failed."); }
         finally { lock.current = false; setBusy(false); }
       }}>
-        <fieldset disabled={busy} className="contents"><label className="text-sm">Outgoing shift<select className={field} name="shiftId" required>{data.availableShifts.map(shift => <option key={shift.id} value={shift.id}>{shift.id} · {new Date(shift.scheduledStart).toLocaleString()}</option>)}</select></label>
+        <fieldset disabled={busy} className="contents"><label className="text-sm">Outgoing shift<select className={field} name="shiftId" required>{data.availableShifts.map(shift => <option key={shift.id} value={shift.id}>{shift.shiftType.replaceAll("_", " ")} · {new Date(shift.scheduledStart).toLocaleString()}</option>)}</select></label>
         <label className="text-sm">Incoming permanent pair<select className={field} name="pairId" required><option value="">Select pair</option>{data.pairs.map(pair => <option key={pair.id} value={pair.id}>{pair.label}</option>)}</select></label>
         <label className="text-sm">Shift type<select className={field} name="shiftType"><option value="morning">Morning</option><option value="night">Night</option></select></label><div/>
         <label className="text-sm">Incoming start (local time)<input className={field} name="start" type="datetime-local" required/></label><label className="text-sm">Incoming end (local time)<input className={field} name="end" type="datetime-local" required/></label>

@@ -19,6 +19,7 @@ import {
   recoveryHandoverDocumentIdV2,
 } from "@/lib/operations/handover-recovery-approval-v2-http";
 import { parseHandoverRecoveryApprovalV2RequestBody } from "@/lib/operations/handover-recovery-approval-v2-domain";
+import { readUserDisplayNames } from "@/lib/operations/user-display-names";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -42,9 +43,17 @@ export async function GET(request: NextRequest) {
       handoverDocumentId: param.handoverDocumentId,
       nowIso: new Date().toISOString(),
     });
+    const names = await readUserDisplayNames(
+      approvals.flatMap((view) => [
+        view.approval.requestedBy,
+        view.approval.voidedBy,
+        ...view.approval.approvals.map((signature) => signature.actorUid),
+      ]),
+    );
     return approvalV2Json({
       success: true,
       approvals,
+      names: Object.fromEntries(names),
       recoveryExecutionEligible: false,
     });
   } catch (error) {

@@ -19,6 +19,7 @@ import {
   mapHandoverRecoveryExecutionError,
   recoveryExecutionEnabled,
 } from "@/lib/operations/handover-recovery-execution-http";
+import { readUserDisplayNames } from "@/lib/operations/user-display-names";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -44,9 +45,15 @@ export async function GET(_request: NextRequest, context: Context) {
 
   try {
     const status = await readHandoverAbandonmentStatus({ approvalId });
+    const names = await readUserDisplayNames([status.executedBy]);
     return executionJson({
       success: true,
-      execution: status,
+      execution: {
+        ...status,
+        executedByName: status.executedBy
+          ? names.get(status.executedBy) ?? null
+          : null,
+      },
       recoveryExecutionEligible: false,
     });
   } catch (error) {

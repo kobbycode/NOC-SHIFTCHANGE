@@ -4,7 +4,6 @@ import {
   ArrowUpRight,
   CalendarClock,
   FileSearch,
-  Radio,
   ShieldCheck,
   Users,
 } from "lucide-react";
@@ -14,6 +13,7 @@ import { formatDateTime, humanize } from "@/lib/format";
 import { getDashboardOverview } from "@/lib/operations/dashboard-overview";
 import { getStationDirectory } from "@/lib/operations/station-directory";
 import type { AppUser } from "@/types/auth";
+import { StationLogo } from "@/components/stations/station-logo";
 
 const stationPreviewSize = 4;
 const panelClass = "rounded-2xl border border-[var(--border)] bg-[var(--surface)]";
@@ -58,9 +58,13 @@ async function StationChecks({ actor }: { actor: AppUser }) {
 
           return (
             <li key={station.stationId} className={rowClass}>
-              <Radio size={17} className="shrink-0 text-[var(--muted)]" aria-hidden="true" />
-              <div className="min-w-0 flex-1 basis-28">
-                <p className="wrap-anywhere text-sm font-medium">{station.name}</p>
+              <div className="min-w-0 flex-1 basis-40">
+                <StationLogo
+                  stationId={station.stationId}
+                  stationName={station.name}
+                  compact
+                  className="text-sm"
+                />
                 {checkedAt !== "—" && (
                   <time dateTime={station.lastCheckedAt ?? undefined} className="text-xs text-[var(--muted)]">
                     {checkedAt}

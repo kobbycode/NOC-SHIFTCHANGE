@@ -31,6 +31,7 @@ type ExecutionStatus = {
   applied: boolean;
   auditId: string;
   executedBy: string | null;
+  executedByName?: string | null;
   executedAt: string | null;
 };
 
@@ -130,7 +131,10 @@ async function fetchEligibility(handoverDocumentId: string): Promise<HandoverRec
   return result.eligibility as HandoverRecoveryEligibilityResult;
 }
 
-async function fetchApprovals(handoverDocumentId: string): Promise<HandoverRecoveryApprovalV2View[]> {
+async function fetchApprovals(handoverDocumentId: string): Promise<{
+  approvals: HandoverRecoveryApprovalV2View[];
+  names: Record<string, string>;
+}> {
   const { response, result } = await getJson(
     `/api/admin/recovery-approvals-v2?handoverDocumentId=${encodeURIComponent(handoverDocumentId)}`,
   );
@@ -141,9 +145,14 @@ async function fetchApprovals(handoverDocumentId: string): Promise<HandoverRecov
       typeof result.code === "string" ? result.code : null,
     );
   }
-  return Array.isArray(result.approvals)
+  const approvals = Array.isArray(result.approvals)
     ? (result.approvals as HandoverRecoveryApprovalV2View[])
     : [];
+  const names =
+    result.names && typeof result.names === "object" && !Array.isArray(result.names)
+      ? (result.names as Record<string, string>)
+      : {};
+  return { approvals, names };
 }
 
 async function fetchExecution(approvalId: string): Promise<ExecutionRead> {
@@ -212,6 +221,7 @@ export function HandoverRecoveryPanel({
 }) {
   const [eligibility, setEligibility] = useState<HandoverRecoveryEligibilityResult | null>(null);
   const [approvals, setApprovals] = useState<HandoverRecoveryApprovalV2View[]>([]);
+  const [names, setNames] = useState<Record<string, string>>({});
   const [executions, setExecutions] = useState<Record<string, ExecutionRead>>({});
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -232,13 +242,14 @@ export function HandoverRecoveryPanel({
         fetchEligibility(handoverDocumentId),
         fetchApprovals(handoverDocumentId),
       ])
-        .then(async ([nextEligibility, nextApprovals]) => {
+        .then(async ([nextEligibility, nextApprovalState]) => {
           setEligibility(nextEligibility);
-          setApprovals(nextApprovals);
+          setApprovals(nextApprovalState.approvals);
+          setNames(nextApprovalState.names);
           setLoadError("");
 
           if (actorRole === "admin") {
-            const fullyApproved = nextApprovals.filter(
+            const fullyApproved = nextApprovalState.approvals.filter(
               (view) => view.effectiveStatus === "fully_approved",
             );
             const reads = await Promise.all(
@@ -517,6 +528,14 @@ export function HandoverRecoveryPanel({
     const record = view.approval;
     const execution = executions[record.id];
     const applied = execution?.state === "applied";
+    const requestedByLabel =
+      names[record.requestedBy] ??
+      (record.approvals[0]
+        ? `a ${ROLE_LABELS[record.approvals[0].actorRole].toLowerCase()}`
+        : "an authorized reviewer");
+    const voidedByLabel = record.voidedBy
+      ? names[record.voidedBy] ?? "an authorized reviewer"
+      : null;
     const signedByActor = record.approvals.some((signature) => signature.actorUid === actorUid);
     const canCountersign =
       view.effectiveStatus === "awaiting_second_approval" &&
@@ -538,12 +557,12 @@ export function HandoverRecoveryPanel({
         </div>
         <p className="mt-2">{record.reason}</p>
         <p className="mt-1 text-xs text-[var(--muted)]">
-          Requested by {record.requestedBy} at {formatTimestamp(record.requestedAt)} · expires{" "}
+          Requested by {requestedByLabel} at {formatTimestamp(record.requestedAt)} · expires{" "}
           {formatTimestamp(record.expiresAt)}
         </p>
         {record.voidedBy ? (
           <p className="mt-1 text-xs text-[var(--muted)]">
-            Voided by {record.voidedBy} at {formatTimestamp(record.voidedAt)}: {record.voidReason}
+            Voided by {voidedByLabel} at {formatTimestamp(record.voidedAt)}: {record.voidReason}
           </p>
         ) : null}
 
@@ -554,7 +573,11 @@ export function HandoverRecoveryPanel({
           <ul className="mt-1 space-y-1">
             {record.approvals.map((signature) => (
               <li key={`${signature.actorUid}-${signature.approvedAt}`} className="text-xs text-slate-600 dark:text-slate-300">
-                <span className="font-medium">{ROLE_LABELS[signature.actorRole]}</span>{" "}
+                <span className="font-medium">
+                  {names[signature.actorUid]
+                    ? `${names[signature.actorUid]} (${ROLE_LABELS[signature.actorRole]})`
+                    : ROLE_LABELS[signature.actorRole]}
+                </span>{" "}
                 signed {formatTimestamp(signature.approvedAt)}
               </li>
             ))}
@@ -585,7 +608,7 @@ export function HandoverRecoveryPanel({
             ) : execution.state === "applied" ? (
               <p className="inline-flex items-center gap-2 font-medium text-emerald-700">
                 <ShieldCheck className="h-4 w-4" />
-                Recovery applied by {execution.status.executedBy ?? "an administrator"} at{" "}
+                Recovery applied by {execution.status.executedByName ?? "an administrator"} at{" "}
                 {formatTimestamp(execution.status.executedAt)}
               </p>
             ) : (

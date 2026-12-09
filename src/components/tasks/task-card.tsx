@@ -197,14 +197,12 @@ export function TaskCard({
                       >
                         <p
                           className="
-                            break-all
                             font-medium
                             text-slate-900
                             dark:text-white
                           "
                         >
-                          Technician:{" "}
-                          {assignment.technicianId}
+                          {assignment.technicianName ?? "Unnamed technician"}
                         </p>
 
                         <div

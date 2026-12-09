@@ -40,6 +40,10 @@ const firestoreHost = "127.0.0.1:8080";
 const port = Number(process.env.HO05_BROWSER_PORT ?? 3101);
 const origin = `http://127.0.0.1:${port}`;
 const browserChannel = process.env.HO05_BROWSER_CHANNEL ?? "msedge";
+const dashboardOnly = process.env.HO05_DASHBOARD_ONLY === "1";
+const firebaseCli = process.env.HO05_FIREBASE_CLI
+  ? resolve(process.env.HO05_FIREBASE_CLI)
+  : join(repoRoot, "node_modules", "firebase-tools", "lib", "bin", "firebase.js");
 
 for (const key of ["FIREBASE_PROJECT_ID", "NEXT_PUBLIC_FIREBASE_PROJECT_ID", "GCLOUD_PROJECT", "GOOGLE_CLOUD_PROJECT"]) {
   assert.equal(process.env[key], project, `${key} must be the synthetic demo project.`);
@@ -51,11 +55,11 @@ assert.equal(process.env.APP_ORIGIN, origin, "APP_ORIGIN must match the browser 
 assert.ok(!process.env.HANDOVER_V2_DEV,
   "The v2 gate must stay unset here; it is enabled only inside the spawned application process.");
 
-for (const path of ["firebase.presentation.json", "node_modules/firebase-tools/lib/bin/firebase.js", "node_modules/next/dist/bin/next"]) {
-  assert.ok(existsSync(join(repoRoot, path)), `Missing required local file: ${path}`);
+for (const path of [join(repoRoot, "firebase.presentation.json"), firebaseCli, join(repoRoot, "node_modules", "next", "dist", "bin", "next")]) {
+  assert.ok(existsSync(path), `Missing required local file: ${path}`);
 }
 const accountsPath = join(repoRoot, ".demo", "handover-v2-browser-accounts.json");
-assert.ok(!existsSync(accountsPath), "Refusing to overwrite an existing browser verification account file.");
+assert.ok(dashboardOnly || !existsSync(accountsPath), "Refusing to overwrite an existing browser verification account file.");
 
 async function portInUse(candidate) {
   return new Promise((settled) => {
@@ -216,7 +220,7 @@ async function collectionSnapshot(name) {
 async function main() {
   // --- synthetic emulators, fresh database, demo project only ---------------
   emulatorProcess = spawn(process.execPath, [
-    join(repoRoot, "node_modules", "firebase-tools", "lib", "bin", "firebase.js"),
+    firebaseCli,
     "emulators:start",
     "--config", "firebase.presentation.json",
     "--project", project,
@@ -233,8 +237,6 @@ async function main() {
     const authProbe = await fetch(`http://${authHost}/identitytoolkit.googleapis.com/v1/accounts:lookup?key=demo-browser-key`, { method: "GET" });
     return [200, 403, 404].includes(firestore.status) && authProbe.status < 500;
   }, 240_000, emulatorProcess);
-
-  const seeded = await seed();
 
   // --- application server with the development gate enabled ----------------
   appProcess = spawn(process.execPath, [
@@ -261,6 +263,113 @@ async function main() {
   const record = (index, name, detail) => steps.push({ step: index, name, ...detail });
 
   try {
+    const seeded = await seed(async ({ accounts, uids }) => {
+      const [pairs, shifts, control] = await Promise.all([
+        db.collection("technician_pairs").limit(1).get(),
+        db.collection("shifts").limit(1).get(),
+        ref("operational_shift_control", "global").get(),
+      ]);
+      assert.ok(pairs.empty && shifts.empty && !control.exists,
+        "The dashboard check must run before any technician pair or global shift exists.");
+
+      const dashboard = await browser.newPage();
+      try {
+        const isShiftLookup = (response) =>
+          new URL(response.url()).pathname === "/api/operations/technician/current-shift" &&
+          response.request().method() === "GET";
+        const [lookup, landing] = await Promise.all([
+          dashboard.waitForResponse(isShiftLookup, { timeout: 180_000 }),
+          signIn(dashboard, accounts.outgoingA),
+        ]);
+        assert.equal(landing, "/technician");
+        assert.equal(lookup.status(), 409);
+
+        const myShift = dashboard.getByRole("region", { name: "My Shift" });
+        const alert = myShift.getByRole("alert");
+        const assertUnavailable = async () => {
+          await alert.getByRole("heading", { name: "Unable to verify shift status", exact: true }).waitFor();
+          await alert.getByText("Select Refresh to check your shift status again.", { exact: true }).waitFor();
+          await alert.getByText("The global operational shift-control record is unavailable.", { exact: true }).waitFor();
+          assert.equal(await myShift.getByRole("heading", { name: "No current shift", exact: true }).count(), 0);
+        };
+        await assertUnavailable();
+
+        const [retry] = await Promise.all([
+          dashboard.waitForResponse(isShiftLookup),
+          myShift.getByRole("button", { name: "Refresh", exact: true }).click(),
+        ]);
+        assert.equal(retry.status(), 409);
+        await assertUnavailable();
+        record(0, "verified My Shift before the first pair or shift", { status: lookup.status(), retryStatus: retry.status() });
+        console.log("PASS: My Shift showed the unavailable state before the first pair or shift, including after Refresh.");
+
+        if (!dashboardOnly) return;
+
+        const supervisor = await browser.newPage();
+        try {
+          await signIn(supervisor, accounts.supervisor);
+          await supervisor.goto(`${origin}/supervisor/technician-pairs`);
+          const technicianSelect = (label) => supervisor.locator("label")
+            .filter({ has: supervisor.getByText(label, { exact: true }) }).locator("select");
+          await technicianSelect("Technician A").selectOption(uids.outgoingA);
+          await technicianSelect("Technician B").selectOption(uids.outgoingB);
+          const postTo = (path) => (response) =>
+            new URL(response.url()).pathname === path && response.request().method() === "POST";
+          const [pairResponse] = await Promise.all([
+            supervisor.waitForResponse(postTo("/api/operations/technician-pairs"), { timeout: 120_000 }),
+            supervisor.getByRole("button", { name: "Create pair", exact: true }).click(),
+          ]);
+          const pairResult = await pairResponse.json();
+          assert.ok(pairResponse.ok() && pairResult.pair?.id, JSON.stringify(pairResult));
+          const pair = await ref("technician_pairs", pairResult.pair.id).get();
+          assert.equal(pair.get("createdBy"), uids.supervisor);
+          assert.deepEqual([...pair.get("technicianIds")].sort(), [uids.outgoingA, uids.outgoingB].sort());
+          assert.equal((await ref("operational_shift_control", "global").get()).exists, false);
+
+          await supervisor.goto(`${origin}/supervisor/shifts`);
+          await supervisor.getByLabel("Permanent Technician Pair").selectOption(pair.id);
+          const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+          await supervisor.locator("#shift-date").fill(tomorrow);
+          await supervisor.locator('input[name="shiftType"][value="morning"]').check();
+          await supervisor.getByRole("button", { name: "Review Shift", exact: true }).click();
+          const [shiftResponse] = await Promise.all([
+            supervisor.waitForResponse(postTo("/api/operations/shifts"), { timeout: 120_000 }),
+            supervisor.getByRole("button", { name: "Confirm and Schedule", exact: true }).click(),
+          ]);
+          const shiftResult = await shiftResponse.json();
+          assert.equal(shiftResponse.status(), 201, JSON.stringify(shiftResult));
+          const shift = await ref("shifts", shiftResult.shift.id).get();
+          const global = await ref("operational_shift_control", "global").get();
+          assert.equal(shift.get("createdBy"), uids.supervisor);
+          assert.equal(shift.get("permanentPairId"), pair.id);
+          assert.equal(global.get("shiftId"), shift.id);
+          assert.equal(global.get("shiftStatus"), "scheduled");
+
+          const [updatedLookup] = await Promise.all([
+            dashboard.waitForResponse(isShiftLookup, { timeout: 120_000 }),
+            dashboard.reload(),
+          ]);
+          const updated = await updatedLookup.json();
+          assert.equal(updatedLookup.status(), 200, JSON.stringify(updated));
+          assert.equal(updated.currentShift.id, shift.id);
+          assert.equal(updated.currentShift.status, "scheduled");
+          await myShift.getByRole("heading", { name: "Morning Shift", exact: true }).waitFor();
+          await myShift.getByText("Scheduled", { exact: true }).waitFor();
+          await myShift.getByText("Primary Technician", { exact: true }).waitFor();
+          await myShift.getByRole("button", { name: "Start Shift", exact: true }).waitFor();
+          assert.equal(await myShift.getByRole("button", { name: "Join Shift", exact: true }).count(), 0);
+          assert.equal(await alert.count(), 0);
+          console.log("PASS: Supervisor created the pair and first global shift. Technician My Shift shows Morning Shift, Scheduled, Primary Technician, and Start Shift.");
+        } finally {
+          await supervisor.close();
+        }
+      } finally {
+        await dashboard.close();
+      }
+    });
+
+    if (dashboardOnly) return;
+
     // 1 — sign in as outgoing technician A through the real login page.
     let page = await context.newPage();
     attachErrorCapture(page);
@@ -474,7 +583,7 @@ async function main() {
 // Seeding — the production writers build every precondition.
 // ---------------------------------------------------------------------------
 
-async function seed() {
+async function seed(beforeOperations) {
   const prefix = `ho05b${randomBytes(3).toString("hex")}`;
   const uids = {
     outgoingA: `${prefix}-outa`, outgoingB: `${prefix}-outb`,
@@ -496,17 +605,19 @@ async function seed() {
     assert.equal(created.uid, uids[key], "The synthetic Auth emulator must honour the provisioned uid.");
     accounts[key] = { email, password: passwords[key], role, home: role === "supervisor" ? "/supervisor" : "/technician" };
   }
-  await mkdir(join(repoRoot, ".demo"), { recursive: true });
-  await writeFile(accountsPath, JSON.stringify({ projectId: project, accounts }, null, 2), { flag: "wx", mode: 0o600 });
+  if (!dashboardOnly) {
+    await mkdir(join(repoRoot, ".demo"), { recursive: true });
+    await writeFile(accountsPath, JSON.stringify({ projectId: project, accounts }, null, 2), { flag: "wx", mode: 0o600 });
+  }
 
   const outPair = `${prefix}-outpair`;
   const inPair = `${prefix}-inpair`;
   const shiftId = uids.outgoingA;
   const token = randomUUID();
 
-  const batch = db.batch();
+  const userBatch = db.batch();
   for (const key of Object.keys(uids)) {
-    batch.set(ref("users", uids[key]), {
+    userBatch.set(ref("users", uids[key]), {
       uid: uids[key], fullName: names[key], email: accounts[key].email,
       role: key === "supervisor" ? "supervisor" : "technician",
       engineeringLocation: key === "supervisor" ? null : "Accra Engineering Suite",
@@ -514,6 +625,11 @@ async function seed() {
       createdBy: "isolated-browser-verification", createdAt: historical,
     });
   }
+  await userBatch.commit();
+  await beforeOperations({ accounts, uids });
+  if (dashboardOnly) return;
+
+  const batch = db.batch();
   for (const [id, ids] of [[outPair, [uids.outgoingA, uids.outgoingB]], [inPair, [uids.incomingA, uids.incomingB]]]) {
     batch.set(ref("technician_pairs", id), {
       id, technicianIds: ids, status: "active", createdBy: uids.supervisor,
@@ -563,8 +679,8 @@ async function seed() {
   }
   await recordShiftOperation(actor, shiftId, { details: {
     kind: "outside_broadcast", occurredAt: at(5), title: "Outside van feed", location: "Accra mall",
-    runningStatus: "ended", technicalIssues: "None", actionTaken: "Monitored handoff.", status: "resolved",
-    remarks: "", linkedTaskId: null,
+    runningStatus: "ended", technicalIssues: "None",
+    remarks: "",
   } });
 
   await beginShiftHandover({ shiftId, actorUid: uids.outgoingA, authority: "equal-technician" });

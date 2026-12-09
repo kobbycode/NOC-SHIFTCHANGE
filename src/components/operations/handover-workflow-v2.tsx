@@ -13,6 +13,8 @@ import {
   type ConsoleIncomingIdentity,
   type HandoverSessionOutcome,
 } from "./handover-console-session";
+import { HandoverSectionA } from "./handover-section-a";
+import { StationLogo } from "@/components/stations/station-logo";
 const field = "block w-full rounded-lg border bg-transparent p-2";
 
 const POSITION_LABELS: { position: string; side: "outgoing" | "incoming"; label: string }[] = [
@@ -51,6 +53,10 @@ export function EqualHandoverWorkflowV2({ uid, initialState, atomicAcceptanceEna
     const participant = content.participants.find((item) => item.uid === id && item.side === "incoming");
     return { uid: id, label: `${participant?.name ?? "Unnamed technician"} (incoming technician ${index === 0 ? "A" : "B"})` };
   });
+  const participantName = (participantUid: string) =>
+    content.participants.find((participant) => participant.uid === participantUid)?.name ?? "Unnamed technician";
+  const outgoingStaffNames = aggregate.identity.outgoingTechnicianIds.map(participantName);
+  const incomingStaffNames = aggregate.identity.incomingTechnicianIds.map(participantName);
   const declaredLateReasons: Record<string, string> = Object.fromEntries(
     aggregate.absences
       .filter((item) => item.absenceType === "not_yet_in" && aggregate.identity.incomingTechnicianIds.includes(item.technicianUid))
@@ -338,6 +344,15 @@ export function EqualHandoverWorkflowV2({ uid, initialState, atomicAcceptanceEna
       <p className="text-sm">Scheduled {accra(aggregate.reservation.scheduledStart)} – {accra(aggregate.reservation.scheduledEnd)} (Africa/Accra)</p>
     </header>
 
+    <HandoverSectionA
+      shiftDate={content.staff.shiftDate}
+      shiftType={content.staff.shiftType}
+      handoverStartedAt={content.staff.handoverStartedAt}
+      outgoingStaff={outgoingStaffNames}
+      incomingStaff={incomingStaffNames}
+      engineeringLocation={content.staff.engineeringLocation}
+    />
+
     <section aria-labelledby="handover-next-step" className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5">
       <h2 id="handover-next-step" className="font-semibold">Next step</h2>
       <p className="mt-1 text-sm text-[var(--muted)]">{nextStep}</p>
@@ -500,13 +515,12 @@ export function EqualHandoverWorkflowV2({ uid, initialState, atomicAcceptanceEna
 
     <section className="space-y-4">
       <h2 className="text-lg font-semibold">{frozenReport ? "Frozen report content (immutable)" : preparation && !preparationDrifted ? "Prepared report (awaiting review)" : "Live consolidated evidence"}</h2>
-      <div className="grid gap-3 rounded-xl border p-5 text-sm sm:grid-cols-2">
-        <p><strong>Date:</strong> {content.staff.shiftDate} · {content.staff.shiftType}</p>
-        <p><strong>Location:</strong> {content.staff.engineeringLocation ?? "—"}</p>
-        <p><strong>Scheduled:</strong> {accra(content.staff.scheduledStart)} – {accra(content.staff.scheduledEnd)}</p>
-        <p><strong>Actual start:</strong> {accra(content.staff.actualStart)}</p>
-        <p><strong>Handover started:</strong> {accra(content.staff.handoverStartedAt)}</p>
-        <p><strong>Successor slot generation:</strong> {content.slotLineage.successorGeneration}</p>
+      <div className="rounded-xl border p-5 text-sm">
+        <p>
+          <strong>Scheduled:</strong> {accra(content.staff.scheduledStart)} – {accra(content.staff.scheduledEnd)} ·{" "}
+          <strong>Actual start:</strong> {accra(content.staff.actualStart)} ·{" "}
+          <strong>Successor slot generation:</strong> {content.slotLineage.successorGeneration}
+        </p>
       </div>
 
       <div className="rounded-xl border p-5 space-y-2 text-sm overflow-x-auto">
@@ -525,7 +539,7 @@ export function EqualHandoverWorkflowV2({ uid, initialState, atomicAcceptanceEna
 
       <div className="rounded-xl border p-5 space-y-2 text-sm">
         <h3 className="font-semibold">Broadcast operations</h3>
-        <ul>{content.operations.broadcast.map(item => <li key={item.stationId}>{item.stationName}: {item.observation ? `${item.observation.kind === "broadcast" ? item.observation.status : "observed"} · ${accra(item.observation.occurredAt)}` : "no verified observation"}</li>)}</ul>
+        <ul className="space-y-2">{content.operations.broadcast.map(item => <li key={item.stationId} className="flex flex-wrap items-center gap-2"><StationLogo stationId={item.stationId} stationName={item.stationName} compact /> <span>{item.observation ? `${item.observation.kind === "broadcast" ? item.observation.status : "observed"} · ${accra(item.observation.occurredAt)}` : "no verified observation"}</span></li>)}</ul>
         <p>Outside broadcasts: {content.operations.completeness.outsideBroadcast.replaceAll("_", " ")}</p>
         <details className="space-y-1"><summary className="cursor-pointer font-semibold">Event log ({content.operations.events.length})</summary>
           <ul>{content.operations.events.map(event => <li key={event.id}>{accra(event.occurredAt)} · {event.kind === "incident" ? `${event.title} (${event.severity})` : event.kind === "broadcast" ? `${event.stationName} ${event.status}` : event.kind === "outside_broadcast" ? `Outside: ${event.title}` : "No outside broadcast declared"}</li>)}</ul>

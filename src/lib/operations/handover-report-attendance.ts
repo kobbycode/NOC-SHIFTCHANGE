@@ -70,7 +70,7 @@ export function buildReportAttendanceRow(input: {
 
 /** Keep the persisted string-array contract; classification is explicit in each new notice. */
 export function reportAttendanceNotices(row: EqualHandoverReportV2AttendanceRow): string[] {
-  const name = row.name ?? row.uid;
+  const name = row.name ?? "an unnamed technician";
   if (row.absenceDeclared !== null) return [`Information: Declared absence (${row.absenceDeclared.replaceAll("_", " ")}): ${name}`];
   if (row.side === "incoming" && row.reportingEvidence === null) {
     return [`Not yet due: Awaiting personal acceptance: ${name}. Worked hours: Not yet applicable.`];

@@ -6,6 +6,21 @@ import { readActivePermanentPairTechnicianIds } from "./next-shift-authorization
 import { assertHandoverAggregate, createHandoverDocumentId } from "./handover-domain";
 import { assertHandoverReservationGuard, createHandoverReservationGuardDocumentId } from "./handover-reservation-guard-domain";
 import { createEqualHandoverDocumentId } from "./equal-technician-handover-domain";
+import {
+  createHandoverFormDocumentId,
+  deriveBroadcastStatusRows,
+  deriveFaultActivityRows,
+  deriveOutsideBroadcastRows,
+  deriveOutgoingAttendanceRow,
+  derivePendingTaskRows,
+  readHandoverFormLateReasons,
+  resolveBroadcastStations,
+  type EqualHandoverAttendanceRow,
+  type EqualHandoverBroadcastRow,
+  type EqualHandoverFaultActivityRow,
+  type EqualHandoverOutsideBroadcastRow,
+  type EqualHandoverPendingTaskRow,
+} from "./handover-form-v2-domain";
 
 // ---------------------------------------------------------------------------
 // READ-ONLY INITIATION PROJECTION for the equal-technician (v2) handover.
@@ -24,6 +39,7 @@ export interface EqualHandoverInitiationCandidate {
   pairId: string;
   label: string;
   technicianUids: [string, string];
+  technicianNames: [string, string];
 }
 
 export interface EqualHandoverInitiationContext {
@@ -31,13 +47,23 @@ export interface EqualHandoverInitiationContext {
   actorUid: string;
   step: EqualHandoverInitiationStep;
   shiftStatus: string | null;
+  shiftType: string | null;
+  engineeringLocation: string | null;
+  actualStart: string | null;
+  handoverStartedAt: string | null;
   permanentPairId: string | null;
   outgoingTechnicianIds: string[];
+  outgoingTechnicianNames: string[];
   isOutgoingTechnician: boolean;
   ownsOperationalSlot: boolean;
   reservationExists: boolean;
   blockers: string[];
   candidates: EqualHandoverInitiationCandidate[];
+  attendanceRows: EqualHandoverAttendanceRow[];
+  broadcastStatusRows: EqualHandoverBroadcastRow[];
+  faultActivityRows: EqualHandoverFaultActivityRow[];
+  outsideBroadcastRows: EqualHandoverOutsideBroadcastRow[];
+  pendingTaskRows: EqualHandoverPendingTaskRow[];
   outgoingWindow: { scheduledStart: string | null; scheduledEnd: string | null };
   suggested: { shiftType: "morning" | "night"; scheduledStart: string; scheduledEnd: string } | null;
 }
@@ -88,10 +114,12 @@ async function loadCandidatePairs(
     const profiles = await Promise.all(ids.map((uid) => db.collection("users").doc(uid).get()));
     const eligible = profiles.map((snapshot) => evaluateAssignmentEligibility(snapshot.data()));
     if (!eligible.every((result) => result.eligible)) continue;
+    const names = profiles.map((snapshot) => String(snapshot.data()?.fullName ?? "Unnamed technician"));
     candidates.push({
       pairId: document.id,
-      label: profiles.map((snapshot) => String(snapshot.data()?.fullName ?? snapshot.id)).join(" + "),
+      label: names.join(" + "),
       technicianUids: canonicalPair(ids),
+      technicianNames: canonicalPair(names),
     });
   }
   return candidates.sort((a, b) => a.label.localeCompare(b.label) || a.pairId.localeCompare(b.pairId));
@@ -107,13 +135,23 @@ export async function readEqualHandoverInitiationContext(
     actorUid,
     step: "unavailable",
     shiftStatus: null,
+    shiftType: null,
+    engineeringLocation: null,
+    actualStart: null,
+    handoverStartedAt: null,
     permanentPairId: null,
     outgoingTechnicianIds: [],
+    outgoingTechnicianNames: [],
     isOutgoingTechnician: false,
     ownsOperationalSlot: false,
     reservationExists: false,
     blockers: [],
     candidates: [],
+    attendanceRows: [],
+    broadcastStatusRows: [],
+    faultActivityRows: [],
+    outsideBroadcastRows: [],
+    pendingTaskRows: [],
     outgoingWindow: { scheduledStart: null, scheduledEnd: null },
     suggested: null,
   };
@@ -121,7 +159,7 @@ export async function readEqualHandoverInitiationContext(
     return blocked(empty, "unavailable", ["Invalid shift or account identifier."]);
   }
 
-  const { db, shifts, shiftAttendance, operationalShiftControl, equalHandoversV2, handovers, handoverReservationGuards } =
+  const { db, shifts, shiftAttendance, operationalShiftControl, equalHandoversV2, handoverFormsV2, handovers, handoverReservationGuards, tasks, taskAssignments } =
     getOperationalCollections();
   const [profileSnapshot, shiftSnapshot, controlSnapshot, aggregateSnapshot, legacySnapshot, guardSnapshot, actorAttendanceSnapshot] =
     await Promise.all([
@@ -160,12 +198,81 @@ export async function readEqualHandoverInitiationContext(
 
   const primaryIds = Array.isArray(shift.primaryTechnicianIds) ? shift.primaryTechnicianIds : [];
   const isOutgoingTechnician = outgoingIds.includes(actorUid) && primaryIds.includes(actorUid);
+  const outgoingProfiles = outgoingIds.length > 0
+    ? await Promise.all(outgoingIds.map((uid) => db.collection("users").doc(uid).get()))
+    : [];
+  const outgoingNames = outgoingProfiles.map((snapshot) => {
+    const fullName = snapshot.data()?.fullName;
+    return typeof fullName === "string" ? fullName : "Unnamed technician";
+  });
+  const [formSnapshot, outgoingAttendanceSnapshots] = await Promise.all([
+    handoverFormsV2.doc(createHandoverFormDocumentId(outgoingShiftId)).get(),
+    Promise.all(outgoingIds.map((uid) => shiftAttendance.doc(`${outgoingShiftId}_${uid}`).get())),
+  ]);
+  const [stationSnapshot, operationSnapshot] = await Promise.all([
+    db.collection("broadcast_stations").get(),
+    db.collection("shift_operation_events").where("shiftId", "==", outgoingShiftId).get(),
+  ]);
+  const storedLateReasons = readHandoverFormLateReasons(formSnapshot.exists ? formSnapshot.data() : null);
+  const attendanceRows = outgoingIds.map((uid, index) => deriveOutgoingAttendanceRow({
+    uid,
+    name: outgoingNames[index] ?? "Unnamed technician",
+    actorUid,
+    attendance: outgoingAttendanceSnapshots[index]?.data() ?? null,
+    shift: { scheduledStart, actualStart: clock(shift.actualStart) },
+    lateReason: storedLateReasons[uid] ?? null,
+  }));
+  const broadcastStatusRows = deriveBroadcastStatusRows({
+    stations: resolveBroadcastStations(
+      stationSnapshot.docs.map((document) => ({ ...document.data(), id: document.id })),
+    ),
+    events: operationSnapshot.docs.map((document) => document.data()),
+  });
+  const faultActivityRows = deriveFaultActivityRows(
+    operationSnapshot.docs.map((document) => document.data()),
+  );
+  const outsideBroadcastRows = deriveOutsideBroadcastRows(
+    operationSnapshot.docs.map((document) => document.data()),
+  );
+  const taskSnapshot = await tasks.where("shiftId", "==", outgoingShiftId).get();
+  const assignmentSnapshots = await Promise.all(
+    taskSnapshot.docs.map((document) => taskAssignments.where("taskId", "==", document.id).get()),
+  );
+  const taskAssignmentRows = assignmentSnapshots.flatMap(
+    (snapshot) => snapshot.docs.map((document) => document.data()),
+  );
+  const assignedTechnicianIds = [...new Set(taskAssignmentRows
+    .map((assignment) => assignment.technicianId)
+    .filter((uid): uid is string => typeof uid === "string" && uid.length > 0))];
+  const assignedTechnicianSnapshots = await Promise.all(
+    assignedTechnicianIds.map((uid) => db.collection("users").doc(uid).get()),
+  );
+  const assignedTechnicianNames: Record<string, string> = {};
+  assignedTechnicianIds.forEach((uid, index) => {
+    const fullName = assignedTechnicianSnapshots[index]?.data()?.fullName;
+    if (typeof fullName === "string" && fullName.trim()) assignedTechnicianNames[uid] = fullName;
+  });
+  const pendingTaskRows = derivePendingTaskRows({
+    tasks: taskSnapshot.docs.map((document) => ({ ...document.data(), id: document.id })),
+    assignments: taskAssignmentRows,
+    technicianNames: assignedTechnicianNames,
+  });
   const context: EqualHandoverInitiationContext = {
     ...empty,
     shiftStatus,
+    shiftType: typeof shift.shiftType === "string" ? shift.shiftType : null,
+    engineeringLocation: typeof shift.engineeringLocation === "string" ? shift.engineeringLocation : null,
+    actualStart: clock(shift.actualStart),
+    handoverStartedAt: clock(shift.handoverStartedAt),
     permanentPairId,
     outgoingTechnicianIds: [...outgoingIds],
+    outgoingTechnicianNames: outgoingNames,
     isOutgoingTechnician,
+    attendanceRows,
+    broadcastStatusRows,
+    faultActivityRows,
+    outsideBroadcastRows,
+    pendingTaskRows,
     outgoingWindow: { scheduledStart, scheduledEnd },
   };
 

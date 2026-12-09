@@ -153,7 +153,7 @@ function buildEvidenceEvents(f, { stations = STATIONS.map(([id]) => id), status 
   if (outside === "report" || outside === "both") {
     events.push({ ...common("ob", 0), kind: "outside_broadcast", occurredAt: at(5),
       title: "Outside van feed", location: "Accra mall", runningStatus: "ended",
-      technicalIssues: "None", actionTaken: "Monitored handoff.", status: "resolved", remarks: "", linkedTaskId: null });
+      technicalIssues: "None", remarks: "" });
   }
   if (outside === "declaration" || outside === "both") {
     events.push({ ...common("noob", 0), kind: "no_ob", occurredAt: at(6), remarks: "No outside broadcast took place." });
@@ -236,7 +236,7 @@ test("A1. Domain: not_verified never verifies a station; off_air and degraded ar
 
 test("A2. Domain: recorded, declared-none, missing and conflicting outside-broadcast positions follow the freeze semantics", () => {
   const ob = domainEvent("s1", "ob", { kind: "outside_broadcast", occurredAt: "2020-01-01T02:00:00.000Z",
-    title: "Van", location: "Mall", runningStatus: "ended", technicalIssues: "None", actionTaken: "None", status: "resolved", remarks: "", linkedTaskId: null });
+    title: "Van", location: "Mall", runningStatus: "ended", technicalIssues: "None", remarks: "" });
   const none = domainEvent("s1", "noob", { kind: "no_ob", occurredAt: "2020-01-01T03:00:00.000Z", remarks: "None." });
   const broadcasts = STATIONS.map(([stationId, stationName], index) =>
     domainEvent("s1", `b${index}`, { kind: "broadcast", stationId, stationName, status: "on_air", remarks: "" }));
@@ -296,7 +296,7 @@ test("D. A not_verified observation is no evidence; records through the real wri
   }
   await recordShiftOperation(actor, f.outgoing, { details: {
     kind: "outside_broadcast", occurredAt: iso(50), title: "Outside van feed", location: "Accra mall",
-    runningStatus: "ended", technicalIssues: "None", actionTaken: "Monitored handoff.", status: "resolved", remarks: "", linkedTaskId: null,
+    runningStatus: "ended", technicalIssues: "None", remarks: "",
   } });
 
   await assert.rejects(

@@ -21,6 +21,7 @@ import {
   type HandoverReviewDecisionType,
   type HandoverReviewProjection,
   type HandoverReviewQueueItem,
+  type HandoverReviewRecoveryCandidate,
 } from "@/types/handover-admin-review";
 import { HandoverRecoveryPanel } from "@/components/operations/handover-recovery-panel";
 
@@ -82,6 +83,25 @@ const POSITION_LABELS: Record<string, string> = {
   incoming_tech_b: "Incoming technician B",
 };
 
+// Evidence is described by the record it lives in, never by an internal
+// document path or identifier.
+const EVIDENCE_LABELS: Record<string, string> = {
+  equal_handovers_v2: "Handover record",
+  handover_reservation_guards: "Reservation guard",
+  handover_reports_v2: "Completed handover report",
+  incoming_acceptance_applications_v1: "Incoming acceptance",
+  attendance_evidence_v2: "Attendance evidence",
+  attendance_evidence_operations_v2: "Attendance finalization",
+  shift_members: "Shift membership",
+  shift_attendance: "Shift attendance",
+  audit_logs: "Audit record",
+};
+
+function evidenceLabel(path: string): string {
+  const collection = path.split("/")[0] ?? "";
+  return EVIDENCE_LABELS[collection] ?? "Supporting record";
+}
+
 class ReviewRequestError extends Error {
   constructor(
     message: string,
@@ -115,7 +135,10 @@ async function readJson(response: Response): Promise<Record<string, unknown>> {
   }
 }
 
-async function fetchQueue(): Promise<HandoverReviewQueueItem[]> {
+async function fetchQueue(): Promise<{
+  items: HandoverReviewQueueItem[];
+  candidates: HandoverReviewRecoveryCandidate[];
+}> {
   const response = await fetch("/api/admin/handover-reviews", {
     method: "GET",
     credentials: "same-origin",
@@ -129,7 +152,14 @@ async function fetchQueue(): Promise<HandoverReviewQueueItem[]> {
       typeof result.code === "string" ? result.code : null,
     );
   }
-  return Array.isArray(result.queue) ? (result.queue as HandoverReviewQueueItem[]) : [];
+  return {
+    items: Array.isArray(result.queue)
+      ? (result.queue as HandoverReviewQueueItem[])
+      : [],
+    candidates: Array.isArray(result.candidates)
+      ? (result.candidates as HandoverReviewRecoveryCandidate[])
+      : [],
+  };
 }
 
 async function fetchDetail(
@@ -274,6 +304,9 @@ export function HandoverReviewWorkspace({ actorUid }: { actorUid: string }) {
   const [queueLoading, setQueueLoading] = useState(true);
   const [queueError, setQueueError] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [recoveryCandidates, setRecoveryCandidates] = useState<
+    HandoverReviewRecoveryCandidate[]
+  >([]);
   const [recoveryDocumentId, setRecoveryDocumentId] = useState("");
   const [recoveryTarget, setRecoveryTarget] = useState("");
 
@@ -327,12 +360,13 @@ export function HandoverReviewWorkspace({ actorUid }: { actorUid: string }) {
   const loadQueue = useCallback(
     (current: string | null = null): Promise<void> =>
       fetchQueue()
-        .then((items) => {
+        .then(({ items, candidates }) => {
           const next =
             current && items.some((item) => item.handoverDocumentId === current)
               ? current
               : (items[0]?.handoverDocumentId ?? null);
           setQueue(items);
+          setRecoveryCandidates(candidates);
           setQueueError("");
           setQueueLoading(false);
           if (next !== current) {
@@ -654,14 +688,31 @@ export function HandoverReviewWorkspace({ actorUid }: { actorUid: string }) {
           className="mt-4 space-y-4"
         >
           <label className="block text-sm font-medium">
-            Handover document ID
-            <input
+            Handover
+            <select
               required
               value={recoveryDocumentId}
               onChange={(event) => setRecoveryDocumentId(event.target.value)}
-              placeholder="handover_v2_…"
-              className={`font-mono ${inputClass}`}
-            />
+              className={inputClass}
+            >
+              <option value="">Select a handover</option>
+              {recoveryCandidates.map((candidate) => (
+                <option
+                  key={candidate.handoverDocumentId}
+                  value={candidate.handoverDocumentId}
+                >
+                  {candidate.shiftType === "night" ? "Night" : "Morning"} ·{" "}
+                  {formatTimestamp(candidate.scheduledStart)} ·{" "}
+                  {candidate.outgoingNames.join(" + ")} →{" "}
+                  {candidate.incomingNames.join(" + ")}
+                </option>
+              ))}
+            </select>
+            {recoveryCandidates.length === 0 && (
+              <span className="mt-2 block text-xs text-[var(--muted)]">
+                No handovers are available for lookup yet.
+              </span>
+            )}
           </label>
           <div className="flex flex-wrap justify-end gap-2">
             <button
@@ -1022,9 +1073,10 @@ export function HandoverReviewWorkspace({ actorUid }: { actorUid: string }) {
                     <ul className="mt-2 space-y-2 text-sm">
                       {review.absences.map((absence) => (
                         <li key={`${absence.technicianUid}-${absence.absenceType}`}>
-                          <span className="font-medium">{absence.absenceType.replaceAll("_", " ")}</span>{" "}
-                          — {absence.reason} (recorded by{" "}
-                          {absence.recordedBy} at {formatTimestamp(absence.recordedAt)})
+                          <span className="font-medium">
+                            {absence.fullName ?? "Unnamed technician"}
+                          </span>{" "}
+                          — {absence.absenceType.replaceAll("_", " ")} — {absence.reason} (recorded {formatTimestamp(absence.recordedAt)})
                         </li>
                       ))}
                     </ul>
@@ -1140,14 +1192,16 @@ export function HandoverReviewWorkspace({ actorUid }: { actorUid: string }) {
                                 <p className="font-mono text-xs">{reference.code}</p>
                                 <p className="mt-1">{reference.message}</p>
                                 <ul className="mt-2 space-y-1">
-                                  {reference.references.map((path) => (
-                                    <li
-                                      key={path}
-                                      className="break-all font-mono text-[11px] text-red-800/80 dark:text-red-300/80"
-                                    >
-                                      {path}
-                                    </li>
-                                  ))}
+                                  {[...new Set(reference.references.map(evidenceLabel))].map(
+                                    (label) => (
+                                      <li
+                                        key={label}
+                                        className="text-[11px] text-red-800/80 dark:text-red-300/80"
+                                      >
+                                        {label}
+                                      </li>
+                                    ),
+                                  )}
                                 </ul>
                               </li>
                             ))}

@@ -618,8 +618,8 @@ async function seed() {
   }
   await recordShiftOperation(actor, shiftId, { details: {
     kind: "outside_broadcast", occurredAt: at(5), title: "Outside van feed", location: "Accra mall",
-    runningStatus: "ended", technicalIssues: "None", actionTaken: "Monitored handoff.", status: "resolved",
-    remarks: "", linkedTaskId: null,
+    runningStatus: "ended", technicalIssues: "None",
+    remarks: "",
   } });
 
   await beginShiftHandover({ shiftId, actorUid: uids.outgoingA, authority: "equal-technician" });

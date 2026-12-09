@@ -5,6 +5,7 @@ import { RecordPageNotice } from "@/components/dashboards/record-page-notice";
 import { getCurrentUser } from "@/lib/auth/session";
 
 import { formatDateTime, humanize } from "@/lib/format";
+import { StationLogo } from "@/components/stations/station-logo";
 
 import { AssignmentOperationError } from "@/lib/operations/assignment-transaction";
 
@@ -200,7 +201,9 @@ export default async function TechnicianSectionsPage() {
             <tbody>
               {record.stations.map((station) => (
                 <tr key={station.name} className="border-t border-[var(--border)]">
-                  <td className="px-3 py-3 font-medium">{station.name}</td>
+                  <td className="px-3 py-3">
+                    <StationLogo stationId="" stationName={station.name} compact />
+                  </td>
                   <td className="px-3 py-3">
                     <span
                       className={`rounded-full px-2.5 py-1 text-xs font-medium ${broadcastTone(
@@ -300,21 +303,26 @@ export default async function TechnicianSectionsPage() {
                     <p className="font-semibold">{broadcast.title}</p>
                     <span
                       className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-medium ${recordTone(
-                        broadcast.status,
+                        broadcast.runningStatus,
                       )}`}
                     >
-                      {humanize(broadcast.status)}
+                      {humanize(broadcast.runningStatus)}
                     </span>
                   </div>
 
                   <p className="mt-2 text-sm text-[var(--muted)]">
-                    {broadcast.location} · {humanize(broadcast.runningStatus)} ·{" "}
-                    {formatDateTime(broadcast.occurredAt)} ·{" "}
+                    {broadcast.location} · {formatDateTime(broadcast.occurredAt)} ·{" "}
                     {broadcast.authorName}
                   </p>
 
-                  {broadcast.actionTaken && (
-                    <p className="mt-2 text-sm">{broadcast.actionTaken}</p>
+                  {broadcast.technicalIssues && (
+                    <p className="mt-2 text-sm">
+                      Technical issues: {broadcast.technicalIssues}
+                    </p>
+                  )}
+
+                  {broadcast.remarks && (
+                    <p className="mt-2 text-sm">Remarks: {broadcast.remarks}</p>
                   )}
                 </li>
               ))}

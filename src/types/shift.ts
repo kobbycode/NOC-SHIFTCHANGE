@@ -60,6 +60,7 @@ export interface ShiftMember {
 
   shiftId: string;
   technicianId: string;
+  technicianName?: string;
 
   role: ShiftMemberRole;
 

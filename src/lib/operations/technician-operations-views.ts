@@ -33,8 +33,8 @@ export interface TechnicianSectionsRecordView {
     title: string;
     location: string;
     runningStatus: string;
-    status: string;
-    actionTaken: string;
+    technicalIssues: string;
+    remarks: string;
     occurredAt: string;
     authorName: string;
   }[];
@@ -146,8 +146,8 @@ export async function getTechnicianSectionsRecord(
       title: event.title,
       location: event.location,
       runningStatus: event.runningStatus,
-      status: event.status,
-      actionTaken: event.actionTaken,
+      technicalIssues: event.technicalIssues,
+      remarks: event.remarks,
       occurredAt: event.occurredAt,
       authorName: event.authorName,
     })),
@@ -217,8 +217,8 @@ export async function getTechnicianEquipmentView(
       name,
       section: event.kind === "incident" ? "Fault / activity" : "Outside broadcast",
       title: event.title,
-      status: event.status,
-      actionTaken: event.actionTaken,
+      status: event.kind === "incident" ? event.status : event.runningStatus,
+      actionTaken: event.kind === "incident" ? event.actionTaken : event.technicalIssues,
       occurredAt: event.occurredAt,
       authorName: event.authorName,
       createdAt: event.createdAt,

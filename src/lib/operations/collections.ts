@@ -46,6 +46,9 @@ export const OPERATIONAL_COLLECTIONS = {
   EQUAL_HANDOVERS_V2:
     "equal_handovers_v2",
 
+  HANDOVER_FORMS_V2:
+    "handover_forms_v2",
+
   HANDOVER_REPORT_PREPARATIONS_V2:
     "handover_report_preparations_v2",
 
@@ -138,6 +141,10 @@ export function getOperationalCollections() {
 
     equalHandoversV2: db.collection(
       OPERATIONAL_COLLECTIONS.EQUAL_HANDOVERS_V2
+    ),
+
+    handoverFormsV2: db.collection(
+      OPERATIONAL_COLLECTIONS.HANDOVER_FORMS_V2
     ),
 
     handoverReportPreparationsV2: db.collection(

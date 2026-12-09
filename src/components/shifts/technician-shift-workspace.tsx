@@ -10,6 +10,7 @@ import {
 import Link from "next/link";
 import {
   AlertCircle,
+  ArrowRightLeft,
   ArrowUpRight,
   CalendarClock,
   CheckCircle2,
@@ -188,6 +189,12 @@ export function TechnicianShiftWorkspace() {
     null =
     snapshot?.writeAuthority ??
     null;
+
+  const showShiftLinks =
+    Boolean(currentShift?.attendance) &&
+    writeAuthority?.mayWrite === true &&
+    (currentShift?.status === "active" ||
+      currentShift?.status === "handover_pending");
 
   const actionInProgress =
     useRef(false);
@@ -756,14 +763,26 @@ export function TechnicianShiftWorkspace() {
               </div>
             )}
 
-            {currentShift.status === "active" && currentShift.attendance && writeAuthority?.mayWrite && (
-              <Link
-                href="/technician/operations"
-                className="btn-accent mt-3 inline-flex min-h-11 items-center gap-2 rounded-lg px-4 text-sm font-semibold"
-              >
-                Open Shift Operations
-                <ArrowUpRight size={16} aria-hidden="true" />
-              </Link>
+            {currentShift && showShiftLinks && (
+              <div className="mt-3 flex flex-wrap gap-3">
+                {currentShift.status === "active" && (
+                  <Link
+                    href="/technician/operations"
+                    className="btn-accent inline-flex min-h-11 items-center gap-2 rounded-lg px-4 text-sm font-semibold"
+                  >
+                    Open Shift Operations
+                    <ArrowUpRight size={16} aria-hidden="true" />
+                  </Link>
+                )}
+
+                <Link
+                  href={`/technician/handovers/v2/${currentShift.id}`}
+                  className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-[var(--border)] px-4 text-sm font-semibold"
+                >
+                  Hand Over Shift
+                  <ArrowRightLeft size={16} aria-hidden="true" />
+                </Link>
+              </div>
             )}
 
             {!currentShift.attendance &&

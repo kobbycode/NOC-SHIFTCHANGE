@@ -13,7 +13,7 @@ export type OperationDetails =
   | { kind: "incident"; category: "fault" | "technical_activity"; title: string; description: string; occurredAt: string;
       location: string; actionTaken: string; status: IncidentStatus; severity: Severity; linkedTaskId: string | null }
   | { kind: "outside_broadcast"; title: string; location: string; occurredAt: string; runningStatus: "planned" | "running" | "ended" | "cancelled";
-      technicalIssues: string; actionTaken: string; status: IncidentStatus; remarks: string; linkedTaskId: string | null }
+      technicalIssues: string; remarks: string }
   | { kind: "no_ob"; occurredAt: string; remarks: string };
 
 export type ShiftOperationEvent = OperationDetails & {

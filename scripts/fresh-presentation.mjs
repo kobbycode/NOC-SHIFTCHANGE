@@ -47,10 +47,14 @@ const shift = (await api(1, "/api/operations/shifts", { shiftType: "morning", pe
 // Persist the identifier before further API work so a partial setup remains reviewable.
 const scenario = { projectId, origin, createdAt: new Date(now).toISOString(), shiftId: shift.id, outgoingPairId: previous.outgoingPairId, incomingPairId: previous.incomingPairId, scheduledStart, scheduledEnd, credentialsReference: ".demo/credentials.json" };
 await writeFile(destination, JSON.stringify(scenario, null, 2), { flag: "wx" });
-const task = (await api(1, "/api/operations/tasks", { title: "DEMO: replace intermittent studio codec patch lead", description: "Live demonstration: inspect the intermittent codec uplink and carry forward replacement work when appropriate.", priority: "high", shiftId: shift.id, sectionId: null })).task;
+const task = (await api(1, "/api/operations/tasks", { title: "Replace intermittent studio codec patch cable", description: "Live demonstration: inspect the intermittent codec uplink and carry forward replacement work when appropriate.", priority: "high", shiftId: shift.id, sectionId: null })).task;
 scenario.taskId = task.id;
 await writeFile(destination, JSON.stringify(scenario, null, 2));
 await api(1, `/api/operations/tasks/${task.id}/assignments`, { technicianUid: accounts[2].uid, responsibility: "lead" });
+const verificationTask = (await api(1, "/api/operations/tasks", { title: "Verify standby transmitter power and log readings", description: "Live demonstration: confirm standby transmitter power readings and leave the record for the incoming team.", priority: "medium", shiftId: shift.id, sectionId: null })).task;
+scenario.secondaryTaskId = verificationTask.id;
+await writeFile(destination, JSON.stringify(scenario, null, 2));
+await api(1, `/api/operations/tasks/${verificationTask.id}/assignments`, { technicianUid: accounts[3].uid, responsibility: "lead" });
 assert.equal((await api(1, "/api/operations/shifts")).shifts.find(item => item.id === shift.id)?.status, "scheduled");
 for (const index of [2, 3]) {
   const current = await api(index, "/api/operations/technician/current-shift");
@@ -61,9 +65,11 @@ const report = (await api(1, `/api/operations/shifts/${shift.id}/report`)).repor
 assert.equal(report.handover, null);
 assert.equal(report.content.operations.events.length, 0, "live scenario has no pre-completed operational records");
 assert.equal(report.content.attendance.filter(row => row.evidence !== null).length, 0, "live scenario has no reporting confirmations");
-assert.equal(report.content.pendingTasks.length, 1);
-assert.equal(report.content.pendingTasks[0].id, task.id);
-assert.ok(!["completed", "cancelled"].includes(report.content.pendingTasks[0].status), "live scenario task remains unfinished");
-assert.equal(report.content.pendingTasks[0].disposition, "unclassified");
-assert.equal(report.content.pendingTasks[0].assignments.length, 1, "live scenario has one assigned lead");
+assert.equal(report.content.pendingTasks.length, 2);
+assert.deepEqual(report.content.pendingTasks.map(item => item.id).sort(), [task.id, verificationTask.id].sort());
+for (const pending of report.content.pendingTasks) {
+  assert.ok(!["completed", "cancelled"].includes(pending.status), "live scenario tasks remain unfinished");
+  assert.equal(pending.disposition, "unclassified");
+  assert.equal(pending.assignments.length, 1, "live scenario tasks each have one assigned lead");
+}
 console.log(`Fresh scheduled shift verified for supervisor and both outgoing technicians. No operational entries or handover created. Scenario: ${destination}. Start: ${scheduledStart}; activation deadline: ${new Date(Date.parse(scheduledStart) + 60 * 60000).toISOString()}. Existing credentials and checkpoints preserved.`);

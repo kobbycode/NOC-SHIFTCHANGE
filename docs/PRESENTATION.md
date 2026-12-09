@@ -92,7 +92,7 @@ The record is continued, not replaced: the next team sees who acted, in which or
 
 ### 6. Outside broadcasts
 
-In **Shift Operations**, open the **Outside broadcasts** tab and record the event name, start time, location, running status, technical issues and action taken. For a shift with no outside broadcasts, use the explicit **No outside broadcasts during this shift** declaration instead; never combine it with a real outside-broadcast record.
+In **Shift Operations**, open the **Outside broadcasts** tab and record the event name, start time, **Radio Station**, running status, technical issues and remarks. All six fields print in the technician consolidated report under **E. Outside broadcasts**. For a shift with no outside broadcasts, use the explicit **No outside broadcasts during this shift** declaration instead; never combine it with a real outside-broadcast record.
 
 ### 7. Assigned tasks
 

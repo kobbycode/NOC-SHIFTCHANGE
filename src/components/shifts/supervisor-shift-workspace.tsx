@@ -814,8 +814,7 @@ export function SupervisorShiftWorkspace() {
                     {selectedShift.permanentPairId
                       ? (pairLabels.get(
                           selectedShift.permanentPairId,
-                        ) ??
-                        selectedShift.permanentPairId)
+                        ) ?? "Pair information unavailable")
                       : "Not recorded"}
                   </dd>
                 </div>
@@ -832,15 +831,6 @@ export function SupervisorShiftWorkspace() {
                   </dd>
                 </div>
 
-                <div className="sm:col-span-2">
-                  <dt className="text-xs font-medium uppercase tracking-wide text-slate-400">
-                    Shift ID
-                  </dt>
-
-                  <dd className="mt-1 break-all text-xs text-[var(--muted)] dark:text-slate-400">
-                    {selectedShift.id}
-                  </dd>
-                </div>
               </dl>
 
               <Link
@@ -992,13 +982,7 @@ export function SupervisorShiftWorkspace() {
                           <div className="flex flex-wrap items-center justify-between gap-3">
                             <div>
                               <p className="text-sm font-medium text-slate-900 dark:text-white">
-                                Technician
-                              </p>
-
-                              <p className="mt-1 break-all text-xs text-[var(--muted)] dark:text-slate-400">
-                                {
-                                  member.technicianId
-                                }
+                                {member.technicianName ?? "Unnamed technician"}
                               </p>
                             </div>
 

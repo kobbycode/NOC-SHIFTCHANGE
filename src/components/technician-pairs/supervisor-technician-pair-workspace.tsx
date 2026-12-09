@@ -405,8 +405,7 @@ export function SupervisorTechnicianPairWorkspace() {
     index: 0 | 1
   ): string {
     return (
-      pair.technicians[index]?.fullName ||
-      `Technician ${pair.technicianIds[index]}`
+      pair.technicians[index]?.fullName || "Unnamed technician"
     );
   }
 
@@ -471,7 +470,7 @@ export function SupervisorTechnicianPairWorkspace() {
   }
 
   async function handleDeactivatePair(
-    pair: TechnicianPair
+    pair: TechnicianPairWithTechnicians
   ) {
     if (
       pair.status !==
@@ -486,7 +485,7 @@ export function SupervisorTechnicianPairWorkspace() {
 
     const confirmed =
       window.confirm(
-        `Deactivate permanent pair ${pair.id}? This releases both pair reservations. It does not block either technician, delete the historical pair record, or mark shift attendance.`
+        `Deactivate the permanent pair for ${technicianLabel(pair, 0)} and ${technicianLabel(pair, 1)}? This releases both pair reservations. It does not block either technician, delete the historical pair record, or mark shift attendance.`
       );
 
     if (!confirmed) {
@@ -884,9 +883,6 @@ export function SupervisorTechnicianPairWorkspace() {
                     )}
                   </h3>
 
-                  <p className="mt-1 text-xs text-[var(--muted)]">
-                    Pair ID: {pair.id}
-                  </p>
                 </div>
 
                 <span className="rounded-full border border-[var(--border)] bg-[var(--elevated)] px-3 py-1 text-xs font-medium text-slate-700">
@@ -907,9 +903,6 @@ export function SupervisorTechnicianPairWorkspace() {
                     )}
                   </p>
 
-                  <p className="mt-1 break-all text-xs text-[var(--muted)]">
-                    {pair.technicianIds[0]}
-                  </p>
                 </div>
 
                 <div className="rounded-lg bg-[var(--elevated)] p-4">
@@ -924,9 +917,6 @@ export function SupervisorTechnicianPairWorkspace() {
                     )}
                   </p>
 
-                  <p className="mt-1 break-all text-xs text-[var(--muted)]">
-                    {pair.technicianIds[1]}
-                  </p>
                 </div>
               </div>
 

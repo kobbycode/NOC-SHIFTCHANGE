@@ -5,9 +5,17 @@ Set-Location $repoRoot
 # HARD SAFETY BOUNDARY: the browser verification runs only against the synthetic
 # presentation emulator project. Production project identifiers are never used.
 $projectId = "demo-shiftchange-v2"
-$javaRuntime = "C:\Program Files\Android\Android Studio\jbr"
+$javaRuntime = $env:JAVA_HOME
+if (-not $javaRuntime -or -not (Test-Path -LiteralPath (Join-Path $javaRuntime "bin\java.exe"))) {
+    $javaCommand = Get-Command java.exe -ErrorAction SilentlyContinue
+    $javaRuntime = if ($javaCommand) {
+        Split-Path -Parent (Split-Path -Parent $javaCommand.Source)
+    } else {
+        "C:\Program Files\Android\Android Studio\jbr"
+    }
+}
 if (-not (Test-Path -LiteralPath (Join-Path $javaRuntime "bin\java.exe"))) {
-    throw "Required Java runtime was not found."
+    throw "Java was not found. Set JAVA_HOME or add java.exe to PATH."
 }
 $env:JAVA_HOME = $javaRuntime
 $env:PATH = "$(Join-Path $repoRoot 'node_modules\.bin');$(Join-Path $javaRuntime 'bin');$env:PATH"

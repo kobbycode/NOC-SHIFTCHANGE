@@ -19,6 +19,12 @@ $env:APP_ORIGIN = "http://localhost:3100"
 if ($Service -eq "emulators") {
   $env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
   $env:PATH = "$env:JAVA_HOME\bin;$env:PATH"
+  # The globally installed firebase-tools can stall for minutes on this
+  # machine. Prefer a local or Qoder-side install when one is present.
+  $firebaseCli = @(
+    "node_modules/firebase-tools/lib/bin/firebase.js",
+    "C:/Users/Jonah/.qoder/bin/firebase-tools/node_modules/firebase-tools/lib/bin/firebase.js"
+  ) | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
   $options = @("emulators:start", "--config", "firebase.presentation.json", "--project", "demo-shiftchange-v2", "--only", "auth,firestore", "--export-on-exit=.demo/emulator-data", "--log-verbosity=QUIET")
   if ($Checkpoint -eq "ready") {
     $importDirectory = '.demo/ready-export'
@@ -34,7 +40,7 @@ if ($Service -eq "emulators") {
     $importDirectory = $null
   }
   if ($importDirectory) { $options += "--import=$importDirectory" }
-  & firebase @options
+  if ($firebaseCli) { & node $firebaseCli @options } else { & firebase @options }
 } elseif ($Service -eq "prepare") {
   & node scripts/prepare-presentation.mjs
 } elseif ($Service -eq "fresh") {

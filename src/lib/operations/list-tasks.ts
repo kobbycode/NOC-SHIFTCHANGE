@@ -34,6 +34,33 @@ export interface ListTasksResult {
   total: number;
 }
 
+async function addTechnicianNames(
+  db: ReturnType<typeof getAdminFirestore>,
+  items: TaskListItem[],
+): Promise<TaskListItem[]> {
+  const technicianIds = [
+    ...new Set(items.flatMap((item) => item.assignments.map((assignment) => assignment.technicianId))),
+  ];
+  const references = technicianIds.map((uid) => db.collection("users").doc(uid));
+  const profiles = references.length > 0 ? await db.getAll(...references) : [];
+  const names = new Map(
+    profiles.flatMap((profile) => {
+      const fullName = profile.data()?.fullName;
+      return typeof fullName === "string" && fullName.trim()
+        ? [[profile.id, fullName.trim()] as const]
+        : [];
+    }),
+  );
+
+  return items.map((item) => ({
+    ...item,
+    assignments: item.assignments.map((assignment) => ({
+      ...assignment,
+      technicianName: names.get(assignment.technicianId) ?? "Unnamed technician",
+    })),
+  }));
+}
+
 /**
  * Authoritative, read-only task retrieval.
  *
@@ -170,7 +197,7 @@ export async function listTasks(
     );
 
     return {
-      tasks: results,
+      tasks: await addTechnicianNames(db, results),
       total: results.length,
     };
   }
@@ -220,7 +247,7 @@ export async function listTasks(
   );
 
   return {
-    tasks: results,
+    tasks: await addTechnicianNames(db, results),
     total: results.length,
   };
 }

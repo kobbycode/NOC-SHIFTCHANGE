@@ -19,6 +19,7 @@ import {
   isUserRole,
 } from "@/types/auth";
 import { getFirebaseErrorMessage } from "@/lib/errors/messages";
+import { StationLogo } from "@/components/stations/station-logo";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -109,6 +110,23 @@ router.refresh();
       <div className="w-full max-w-md rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-8 shadow-xl dark:border-slate-800 dark:bg-slate-900">
 
         <div className="mb-8 text-center">
+          <div className="mx-auto mb-5 grid max-w-sm grid-cols-4 gap-2" aria-label="Broadcast brands">
+            {[
+              ["joy-fm", "Joy FM"],
+              ["adom-fm", "Adom FM"],
+              ["asempa-fm", "Asempa FM"],
+              ["hitz-fm", "Hitz FM"],
+            ].map(([stationId, stationName]) => (
+              <StationLogo
+                key={stationId}
+                stationId={stationId}
+                stationName={stationName}
+                showName={false}
+                compact
+                className="justify-center"
+              />
+            ))}
+          </div>
           <h1 className="text-3xl font-bold text-slate-900 dark:text-white">
             ShiftChange 2.0
           </h1>

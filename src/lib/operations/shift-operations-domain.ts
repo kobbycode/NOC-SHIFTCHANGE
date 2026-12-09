@@ -25,7 +25,7 @@ export function parseOperation(value: unknown, stations: readonly { id: string; 
   const kind = choice(data.kind, ["broadcast", "incident", "outside_broadcast", "no_ob"], "record category");
   const fields: Record<typeof kind, string[]> = {
     broadcast: ["stationId", "status", "remarks"], incident: ["category", "title", "description", "location", "actionTaken", "status", "severity", "linkedTaskId"],
-    outside_broadcast: ["title", "location", "runningStatus", "technicalIssues", "actionTaken", "status", "remarks", "linkedTaskId"], no_ob: ["remarks"],
+    outside_broadcast: ["title", "location", "runningStatus", "technicalIssues", "remarks"], no_ob: ["remarks"],
   };
   if (Object.keys(data).some(key => !["kind", "occurredAt", ...fields[kind]].includes(key))) throw new ShiftOperationsError("Unsupported operational record fields.");
   if (kind === "broadcast") {
@@ -35,14 +35,16 @@ export function parseOperation(value: unknown, stations: readonly { id: string; 
       status: choice(data.status, ["on_air", "off_air", "degraded", "not_verified"], "broadcast status"), remarks: text(data.remarks, "remarks") };
   }
   if (kind === "no_ob") return { kind, occurredAt, remarks: text(data.remarks, "remarks") };
+  if (kind === "outside_broadcast") return { kind, occurredAt, title: text(data.title, "title", true, 200),
+    location: text(data.location, "radio station", true, 500),
+    runningStatus: choice(data.runningStatus, ["planned", "running", "ended", "cancelled"], "running status"),
+    technicalIssues: text(data.technicalIssues, "technical issues"), remarks: text(data.remarks, "remarks") };
   const linkedTaskId = data.linkedTaskId === null || data.linkedTaskId === "" ? null : data.linkedTaskId;
   if (linkedTaskId !== null) operationIdentifier(linkedTaskId);
-  const common = { occurredAt, title: text(data.title, "title", true, 200), location: text(data.location, "station/equipment/location", kind === "outside_broadcast", 500),
-    actionTaken: text(data.actionTaken, "action taken"), status: choice(data.status, ["open", "investigating", "monitoring", "resolved"], "current status"), linkedTaskId };
-  if (kind === "incident") return { ...common, kind, category: choice(data.category, ["fault", "technical_activity"], "incident category"),
+  return { kind, occurredAt, title: text(data.title, "title", true, 200), location: text(data.location, "station/equipment/location", false, 500),
+    actionTaken: text(data.actionTaken, "action taken"), status: choice(data.status, ["open", "investigating", "monitoring", "resolved"], "current status"), linkedTaskId,
+    category: choice(data.category, ["fault", "technical_activity"], "incident category"),
     description: text(data.description, "description", true), severity: choice(data.severity, ["low", "medium", "high", "critical"], "severity") };
-  return { ...common, kind, runningStatus: choice(data.runningStatus, ["planned", "running", "ended", "cancelled"], "running status"),
-    technicalIssues: text(data.technicalIssues, "technical issues"), remarks: text(data.remarks, "remarks") };
 }
 
 export function assembleShiftOperations(shiftId: string, writable: boolean, stations: { id: string; name: string }[], input: ShiftOperationEvent[]): ShiftOperationsView {

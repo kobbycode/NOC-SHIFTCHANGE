@@ -309,10 +309,6 @@ export function SupervisorShiftScheduling({
                 ({SCHEDULING_TIMEZONE})
               </p>
 
-              <p className="break-all text-xs text-green-700 dark:text-green-400">
-                Shift ID: {createdShift.id}
-              </p>
-
               <p className="text-xs text-green-700 dark:text-green-400">
                 Status: Scheduled. Activation
                 remains pending until the shift

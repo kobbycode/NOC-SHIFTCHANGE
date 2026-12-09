@@ -141,6 +141,27 @@ export async function listShiftMembers(
       }
     );
 
+  const profileReferences = members.map((member) =>
+    db.collection("users").doc(member.technicianId),
+  );
+  const profiles =
+    profileReferences.length > 0
+      ? await db.getAll(...profileReferences)
+      : [];
+  const fullNames = new Map(
+    profiles.flatMap((profile) => {
+      const fullName = profile.data()?.fullName;
+      return typeof fullName === "string" && fullName.trim()
+        ? [[profile.id, fullName.trim()] as const]
+        : [];
+    }),
+  );
+
+  for (const member of members) {
+    member.technicianName =
+      fullNames.get(member.technicianId) ?? "Unnamed technician";
+  }
+
   members.sort(
     (a, b) => {
       if (a.role !== b.role) {

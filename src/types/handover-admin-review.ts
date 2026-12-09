@@ -153,10 +153,21 @@ export interface HandoverReviewShiftSummary {
 
 export interface HandoverReviewAbsenceView {
   technicianUid: string;
+  fullName: string | null;
   absenceType: string;
   reason: string;
   recordedBy: string;
   recordedAt: string;
+}
+
+export interface HandoverReviewRecoveryCandidate {
+  handoverDocumentId: string;
+  shiftType: "morning" | "night";
+  scheduledStart: string;
+  scheduledEnd: string;
+  lifecycleStatus: string;
+  outgoingNames: string[];
+  incomingNames: string[];
 }
 
 export interface HandoverReviewCaseRecord {

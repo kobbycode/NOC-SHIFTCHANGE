@@ -35,9 +35,7 @@ export function addTechnicianPairMembers(
             typeof fullName === "string" &&
             fullName.trim()
               ? fullName.trim()
-              : profile
-                ? "Unnamed technician"
-                : `Technician ${uid}`,
+              : "Unnamed technician",
         };
       }
     ) as [

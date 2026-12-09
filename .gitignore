@@ -32,6 +32,9 @@
 .DS_Store
 *.pem
 
+# local presentation deck build artifacts
+/.presentation-build/
+
 # debug
 npm-debug.log*
 yarn-debug.log*

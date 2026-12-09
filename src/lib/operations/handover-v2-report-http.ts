@@ -7,6 +7,7 @@ import { AttendanceReadDomainError } from "./attendance-read-domain";
 import { EqualHandoverDomainError } from "./equal-technician-handover-domain";
 import { EqualHandoverReportDomainError } from "./equal-handover-report-domain";
 import { HandoverDomainError } from "./handover-domain";
+import { HandoverFormV2Error } from "./handover-form-v2-domain";
 import { HandoverReservationGuardError } from "./handover-reservation-guard-domain";
 import { ShiftOperationsError } from "./shift-operations-domain";
 
@@ -32,6 +33,7 @@ export function mapHandoverV2ReportError(error: unknown, fallback: string) {
   if (
     error instanceof AssignmentOperationError ||
     error instanceof HandoverDomainError ||
+    error instanceof HandoverFormV2Error ||
     error instanceof EqualHandoverDomainError ||
     error instanceof EqualHandoverReportDomainError ||
     error instanceof HandoverReservationGuardError ||
