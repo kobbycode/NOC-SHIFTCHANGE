@@ -294,20 +294,20 @@ async function seed({ includeEvidence }) {
     // Two outside broadcasts for Section E. The first is revised, so the page
     // must show the current running state and issues, not the original report.
     const outsideBroadcast = await recordShiftOperation(actor, shiftId, { details: {
-      kind: "outside_broadcast", occurredAt: at(5), title: "Outside van feed", location: "Accra mall",
+      kind: "outside_broadcast", occurredAt: at(5), title: "Outside van feed", eventName: "Community outreach", location: "Accra mall",
       runningStatus: "running", technicalIssues: "Intermittent packet loss on the return feed.",
       remarks: "",
     } });
     await recordShiftOperation(actor, shiftId, {
       recordId: outsideBroadcast.recordId, expectedRevision: outsideBroadcast.revision,
       details: {
-        kind: "outside_broadcast", occurredAt: at(5), title: "Outside van feed", location: "Accra mall",
+        kind: "outside_broadcast", occurredAt: at(5), title: "Outside van feed", eventName: "Community outreach", location: "Accra mall",
         runningStatus: "ended", technicalIssues: "Packet loss cleared after swapping the return encoder.",
         remarks: "",
       },
     });
     await recordShiftOperation(actor, shiftId, { details: {
-      kind: "outside_broadcast", occurredAt: at(8), title: "Remote breakfast link", location: "Adom FM car park",
+      kind: "outside_broadcast", occurredAt: at(8), title: "Remote breakfast link", eventName: "Breakfast remote", location: "Adom FM car park",
       runningStatus: "running", technicalIssues: "",
       remarks: "",
     } });

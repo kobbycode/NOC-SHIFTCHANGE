@@ -252,7 +252,7 @@ test("Section D never moves backwards from a later revision to an earlier one", 
 // ---------------------------------------------------------------------------
 const outsideBroadcastEvent = (overrides = {}) => ({
   kind: "outside_broadcast", recordId: "ob-1", revision: 1, title: "Outside van feed",
-  location: "Accra mall", runningStatus: "running", technicalIssues: "Packet loss.",
+  eventName: "Community outreach", location: "Accra mall", runningStatus: "running", technicalIssues: "Packet loss.",
   occurredAt: at(120), ...overrides,
 });
 const outsideBroadcastRows = (events) =>
@@ -265,17 +265,17 @@ test("Section E shows each outside broadcast at its latest revision", () => {
     outsideBroadcastEvent({ revision: 1, runningStatus: "running",
       technicalIssues: "Packet loss." }),
     outsideBroadcastEvent({ recordId: "ob-2", occurredAt: at(180), title: "Remote breakfast link",
-      location: "Adom FM car park", runningStatus: "planned", technicalIssues: "" }),
+      eventName: "Breakfast remote", location: "Adom FM car park", runningStatus: "planned", technicalIssues: "" }),
   ]);
   assert.deepEqual(rows, [
     {
-      recordId: "ob-1", title: "Outside van feed", location: "Accra mall",
+      recordId: "ob-1", title: "Outside van feed", eventName: "Community outreach", location: "Accra mall",
       runningStatus: "ended",
       technicalIssues: "Packet loss cleared after swapping the return encoder.",
       remarks: "", occurredAt: at(120),
     },
     {
-      recordId: "ob-2", title: "Remote breakfast link", location: "Adom FM car park",
+      recordId: "ob-2", title: "Remote breakfast link", eventName: "Breakfast remote", location: "Adom FM car park",
       runningStatus: "planned", technicalIssues: "",
       remarks: "", occurredAt: at(180),
     },

@@ -286,6 +286,11 @@ export default async function TechnicianSectionsPage() {
                           : "Fault / activity"}
                       </p>
                       <p className="font-medium">{item.title}</p>
+                      {item.section === "Outside broadcast" && item.eventName && (
+                        <p className="mt-1 text-xs text-[var(--muted)]">
+                          OB Event Name: {item.eventName}
+                        </p>
+                      )}
                       {item.actionTaken && (
                         <p className="mt-1 text-xs text-[var(--muted)]">
                           {item.actionTaken}
@@ -392,6 +397,10 @@ export default async function TechnicianSectionsPage() {
                         OB Name
                       </p>
                       <p className="font-semibold">{broadcast.title}</p>
+                      <p className="mt-2 text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">
+                        OB Event Name
+                      </p>
+                      <p className="font-semibold">{broadcast.eventName || "—"}</p>
                     </div>
                     <span
                       className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-medium ${recordTone(

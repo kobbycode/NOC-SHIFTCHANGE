@@ -189,7 +189,7 @@ async function seedOperationEvidence(f, authorUid = f.out[0]) {
     {
       id: `${f.outgoing}-evidence-ob`, recordId: `${f.outgoing}-evidence-ob`,
       shiftId: f.outgoing, revision: 1, kind: "outside_broadcast", occurredAt: at(5),
-      title: "Outside van feed", location: "Accra mall", runningStatus: "ended",
+      title: "Outside van feed", eventName: "Community outreach", location: "Accra mall", runningStatus: "ended",
       technicalIssues: "None", remarks: "",
       authorUid, authorName, originalReporterUid: authorUid, originalReporterName: authorName,
       createdAt: at(5), provenance: "authenticated_technician",

@@ -39,6 +39,7 @@ export function HandoverSectionE({ rows }: HandoverSectionEProps) {
       <div className="mt-4 space-y-6">
         {rows.map((row) => {
           const items: [string, string][] = [
+            ["OB Event Name", row.eventName || "—"],
             ["Start time", formatDateTime(row.occurredAt)],
             ["Radio Station", row.location],
             ["OB Running?", statusLabel(row.runningStatus)],

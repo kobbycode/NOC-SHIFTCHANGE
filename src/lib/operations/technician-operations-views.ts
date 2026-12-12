@@ -22,6 +22,7 @@ export interface EquipmentLocationRow {
   name: string;
   section: "Fault / activity" | "Outside broadcast";
   title: string;
+  eventName: string;
   status: string;
   actionTaken: string;
   occurredAt: string;
@@ -41,6 +42,7 @@ export interface TechnicianSectionsRecordView {
   }[];
   outsideBroadcasts: {
     title: string;
+    eventName: string;
     location: string;
     runningStatus: string;
     technicalIssues: string;
@@ -133,6 +135,7 @@ function deriveEquipmentLocations(
       name,
       section: event.kind === "incident" ? "Fault / activity" : "Outside broadcast",
       title: event.title,
+      eventName: event.kind === "outside_broadcast" ? event.eventName ?? "" : "",
       status: event.kind === "incident" ? event.status : event.runningStatus,
       actionTaken: event.kind === "incident" ? event.actionTaken : event.technicalIssues,
       occurredAt: event.occurredAt,
@@ -147,6 +150,7 @@ function deriveEquipmentLocations(
       name: row.name,
       section: row.section,
       title: row.title,
+      eventName: row.eventName,
       status: row.status,
       actionTaken: row.actionTaken,
       occurredAt: row.occurredAt,
@@ -206,6 +210,7 @@ export async function getTechnicianSectionsRecord(
     })),
     outsideBroadcasts: outsideBroadcasts.map((event) => ({
       title: event.title,
+      eventName: event.eventName ?? "",
       location: event.location,
       runningStatus: event.runningStatus,
       technicalIssues: event.technicalIssues,

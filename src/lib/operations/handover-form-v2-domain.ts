@@ -391,6 +391,7 @@ export type EqualHandoverOutsideBroadcastStatus = "planned" | "running" | "ended
 export interface EqualHandoverOutsideBroadcastRow {
   recordId: string;
   title: string;
+  eventName: string;
   location: string;
   runningStatus: EqualHandoverOutsideBroadcastStatus;
   technicalIssues: string;
@@ -426,6 +427,7 @@ function readOutsideBroadcast(
     row: {
       recordId: event.recordId,
       title: event.title.trim(),
+      eventName: typeof event.eventName === "string" ? event.eventName.trim() : "",
       location: event.location.trim(),
       runningStatus: event.runningStatus as EqualHandoverOutsideBroadcastStatus,
       technicalIssues: event.technicalIssues.trim(),

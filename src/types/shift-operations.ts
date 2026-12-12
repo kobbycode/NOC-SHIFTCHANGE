@@ -12,7 +12,7 @@ export type OperationDetails =
   | { kind: "broadcast"; stationId: string; stationName: string; status: BroadcastStatus; occurredAt: string; remarks: string }
   | { kind: "incident"; category: "fault" | "technical_activity"; title: string; description: string; occurredAt: string;
       location: string; actionTaken: string; status: IncidentStatus; severity: Severity; linkedTaskId: string | null }
-  | { kind: "outside_broadcast"; title: string; location: string; occurredAt: string; runningStatus: "planned" | "running" | "ended" | "cancelled";
+  | { kind: "outside_broadcast"; title: string; eventName: string; location: string; occurredAt: string; runningStatus: "planned" | "running" | "ended" | "cancelled";
       technicalIssues: string; remarks: string }
   | { kind: "no_ob"; occurredAt: string; remarks: string };
 

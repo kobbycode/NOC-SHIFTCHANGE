@@ -20,3 +20,9 @@ test("history gaps and duplicate events fail closed",()=>{
 test("transaction rejects unknown input fields before writes",async()=>{
  const f=prepared();await assert.rejects(()=>f.load("lib/operations/shift-operations").recordShiftOperation({uid:"out-a"},"outgoing",{details,actorUid:"spoofed"}));assert.ok(f.calls.every(([method])=>method==="read"));
 });
+test("outside broadcasts require an OB name and a distinct OB event name",()=>{
+ const ob={kind:"outside_broadcast",title:"Community event",eventName:"Community outreach",location:"Accra",occurredAt:now,runningStatus:"running",technicalIssues:"",remarks:""};
+ assert.equal(domain.parseOperation(ob,stations,now).eventName,"Community outreach");
+ for(const eventName of [undefined,"","   "])assert.throws(()=>domain.parseOperation({...ob,eventName},stations,now),/OB event name/);
+ assert.throws(()=>domain.parseOperation({...ob,title:"  "},stations,now),/title/);
+});

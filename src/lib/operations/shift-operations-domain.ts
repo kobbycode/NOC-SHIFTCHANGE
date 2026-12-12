@@ -25,7 +25,7 @@ export function parseOperation(value: unknown, stations: readonly { id: string; 
   const kind = choice(data.kind, ["broadcast", "incident", "outside_broadcast", "no_ob"], "record category");
   const fields: Record<typeof kind, string[]> = {
     broadcast: ["stationId", "status", "remarks"], incident: ["category", "title", "description", "location", "actionTaken", "status", "severity", "linkedTaskId"],
-    outside_broadcast: ["title", "location", "runningStatus", "technicalIssues", "remarks"], no_ob: ["remarks"],
+    outside_broadcast: ["title", "eventName", "location", "runningStatus", "technicalIssues", "remarks"], no_ob: ["remarks"],
   };
   if (Object.keys(data).some(key => !["kind", "occurredAt", ...fields[kind]].includes(key))) throw new ShiftOperationsError("Unsupported operational record fields.");
   if (kind === "broadcast") {
@@ -36,6 +36,7 @@ export function parseOperation(value: unknown, stations: readonly { id: string; 
   }
   if (kind === "no_ob") return { kind, occurredAt, remarks: text(data.remarks, "remarks") };
   if (kind === "outside_broadcast") return { kind, occurredAt, title: text(data.title, "title", true, 200),
+    eventName: text(data.eventName, "OB event name", true, 200),
     location: text(data.location, "radio station", true, 500),
     runningStatus: choice(data.runningStatus, ["planned", "running", "ended", "cancelled"], "running status"),
     technicalIssues: text(data.technicalIssues, "technical issues"), remarks: text(data.remarks, "remarks") };

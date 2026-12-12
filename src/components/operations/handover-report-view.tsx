@@ -254,6 +254,7 @@ export function HandoverReport({ report }: { report: HandoverReportView }) {
               {record.kind === "outside_broadcast" ? (
                 <>
                   <h3 className="font-semibold">OB Name: {record.title}</h3>
+                  <p>OB Event Name: {record.eventName || "Not recorded"}</p>
                   <p>Radio Station: {record.location}</p>
                   <p>Start time: {show(record.occurredAt)}</p>
                   <p>Running status: {label(record.runningStatus)}</p>

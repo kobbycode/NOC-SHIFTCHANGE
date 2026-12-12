@@ -250,6 +250,11 @@ export default async function TechnicianEquipmentPage() {
                       : "Fault / activity"}
                   </p>
                   <p className="text-sm font-medium">{location.title}</p>
+                  {location.section === "Outside broadcast" && location.eventName && (
+                    <p className="mt-1 text-xs text-[var(--muted)]">
+                      OB Event Name: {location.eventName}
+                    </p>
+                  )}
                 </div>
 
                 <div className="mt-2">

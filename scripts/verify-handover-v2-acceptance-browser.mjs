@@ -509,7 +509,7 @@ async function seed() {
     await recordShiftOperation(actor, shiftId, { details: { kind: "broadcast", occurredAt: at(1 + i), stationId, status: "on_air", remarks: "" } });
   }
   await recordShiftOperation(actor, shiftId, { details: {
-    kind: "outside_broadcast", occurredAt: at(5), title: "Outside van feed", location: "Accra mall",
+    kind: "outside_broadcast", occurredAt: at(5), title: "Outside van feed", eventName: "Community outreach", location: "Accra mall",
     runningStatus: "ended", technicalIssues: "None", remarks: "",
   } });
 

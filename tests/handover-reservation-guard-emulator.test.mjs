@@ -425,7 +425,7 @@ const broadcastObservation = (stationId) => ({
   remarks: "Verified actual audio",
 });
 const outsideBroadcast = () => ({
-  kind: "outside_broadcast", title: "Community event", location: "Accra",
+  kind: "outside_broadcast", title: "Community event", eventName: "Community outreach", location: "Accra",
   occurredAt: new Date().toISOString(), runningStatus: "running",
   technicalIssues: "Backup uplink required",
   remarks: "Producer notified",
