@@ -283,8 +283,8 @@ export function AppHeader({
             {sectionTitle}
           </h2>
 
-          <p className="hidden truncate text-xs text-[var(--muted)] sm:block">
-            {roleTitle} Workspace
+          <p className="truncate text-xs text-[var(--muted)]">
+            {fullName} · {roleTitle} Workspace
           </p>
         </div>
       </div>
