@@ -3,10 +3,12 @@
 import {
   Check,
   LoaderCircle,
+  Lock,
   LogOut,
   Menu,
   Plus,
   UserRound,
+  X,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
@@ -80,6 +82,11 @@ export function AppHeader({
   const navigation = ROLE_NAVIGATION[role];
   const roleTitle = ROLE_TITLE[role];
 
+  // Password-required switching state.
+  const [passwordPromptSlot, setPasswordPromptSlot] = useState<string | null>(null);
+  const [passwordInput, setPasswordInput] = useState("");
+  const [passwordError, setPasswordError] = useState("");
+
   // Accounts signed in on this device. Fetched only when the menu opens, so the
   // header costs nothing on every page.
   const [accounts, setAccounts] = useState<SignedInAccount[]>([]);
@@ -135,18 +142,38 @@ export function AppHeader({
     };
   }, [accountOpen]);
 
-  async function handleSwitchAccount(slot: string) {
-    if (!slot || busy !== null) return;
+  // Opens the password modal for the chosen account and closes the menu so the
+  // dialog is the only thing competing for attention.
+  function openPasswordPrompt(slot: string) {
+    setPasswordPromptSlot(slot);
+    setPasswordInput("");
+    setPasswordError("");
+    setAccountOpen(false);
+  }
 
+  function closePasswordPrompt() {
+    if (busy !== null) return;
+    setPasswordPromptSlot(null);
+    setPasswordInput("");
+    setPasswordError("");
+  }
+
+  async function handleSwitchWithPassword(slot: string) {
+    if (busy !== null) return;
+    if (!passwordInput) {
+      setPasswordError("Enter this account's password to continue.");
+      return;
+    }
+
+    setPasswordError("");
     setBusy(slot);
-    setSwitchError("");
 
     try {
       const response = await fetch("/api/auth/switch", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "same-origin",
-        body: JSON.stringify({ slot }),
+        body: JSON.stringify({ slot, password: passwordInput }),
       });
 
       const result = await response.json();
@@ -163,7 +190,7 @@ export function AppHeader({
       // identity; a client-side refresh would keep stale server payloads.
       window.location.assign(ROLE_HOME[nextRole]);
     } catch (error) {
-      setSwitchError(
+      setPasswordError(
         error instanceof Error ? error.message : "Unable to switch account."
       );
       setBusy(null);
@@ -211,6 +238,22 @@ export function AppHeader({
     return () => document.removeEventListener("pointerdown", closeOnOutsidePress);
   }, [accountOpen]);
 
+  // Escape closes the password modal, unless a switch is already in flight.
+  useEffect(() => {
+    if (!passwordPromptSlot) return;
+
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape" && busy === null) {
+        setPasswordPromptSlot(null);
+        setPasswordInput("");
+        setPasswordError("");
+      }
+    }
+
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [passwordPromptSlot, busy]);
+
   function getSectionTitle(
     path: string,
     navItems: NavigationItem[]
@@ -234,7 +277,12 @@ export function AppHeader({
 
   const sectionTitle = getSectionTitle(pathname, navigation);
 
+  const passwordTarget = passwordPromptSlot
+    ? accounts.find((account) => account.slot === passwordPromptSlot) ?? null
+    : null;
+
   return (
+    <>
     <header data-dashboard-header
       className="
         sticky top-0 z-30
@@ -283,8 +331,8 @@ export function AppHeader({
             {sectionTitle}
           </h2>
 
-          <p className="truncate text-xs text-[var(--muted)]">
-            {fullName} · {roleTitle} Workspace
+          <p className="hidden truncate text-xs text-[var(--muted)] sm:block">
+            {roleTitle} Workspace
           </p>
         </div>
       </div>
@@ -314,8 +362,14 @@ export function AppHeader({
             aria-expanded={accountOpen}
             aria-controls={accountOpen ? "dashboard-account-panel" : undefined}
             onClick={() => setAccountOpen((open) => !open)}
-            className="group grid size-8 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--foreground)] pointer-coarse:size-11"
+            className="group flex items-center gap-2 rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--foreground)] pointer-coarse:min-h-11 pointer-coarse:min-w-11"
           >
+            <span
+              data-header-account-name
+              className="hidden max-w-44 truncate text-sm font-medium text-[var(--foreground)] sm:block"
+            >
+              {fullName}
+            </span>
             <span className="grid size-8 place-items-center rounded-full bg-[var(--accent)] text-[var(--accent-foreground)] group-hover:bg-[var(--accent-hover)]">
               <UserRound size={16} strokeWidth={1.75} aria-hidden="true" />
             </span>
@@ -354,7 +408,7 @@ export function AppHeader({
                         type="button"
                         disabled={isActive || busy !== null}
                         aria-current={isActive ? "true" : undefined}
-                        onClick={() => handleSwitchAccount(account.slot)}
+                        onClick={() => openPasswordPrompt(account.slot)}
                         className="flex min-h-11 w-full items-start gap-3 px-4 py-2 text-left hover:bg-[var(--elevated)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--foreground)] disabled:cursor-default disabled:hover:bg-transparent"
                       >
                         <span
@@ -379,8 +433,7 @@ export function AppHeader({
                             className="mt-1 shrink-0"
                             aria-label="Current account"
                           />
-                        )}
-                        {isBusy && !isActive && (
+                        )}{isBusy && !isActive && (
                           <LoaderCircle
                             size={16}
                             className="mt-1 shrink-0 animate-spin"
@@ -424,22 +477,127 @@ export function AppHeader({
                 <LogOut size={16} aria-hidden="true" />
                 Sign out
               </button>
-
-              {accounts.length > 1 && (
-                <button
-                  type="button"
-                  disabled={busy !== null}
-                  onClick={handleSignOutAll}
-                  className="flex min-h-11 w-full items-center gap-2 px-4 py-2 text-left text-sm font-medium text-[var(--muted)] hover:bg-[var(--elevated)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--foreground)]"
-                >
-                  <LogOut size={16} aria-hidden="true" />
-                  Sign out of all accounts
-                </button>
-              )}
             </div>
           )}
         </div>
       </div>
     </header>
+
+      {passwordTarget && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          onPointerDown={(event) => {
+            if (event.target === event.currentTarget) closePasswordPrompt();
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="switch-account-title"
+            className="w-full max-w-sm rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 text-[var(--foreground)] shadow-2xl"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2
+                  id="switch-account-title"
+                  className="flex items-center gap-2 text-base font-semibold"
+                >
+                  <Lock size={16} aria-hidden="true" />
+                  Switch account
+                </h2>
+                <p className="mt-1 text-xs text-[var(--muted)]">
+                  Enter this account&apos;s password to continue.
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label="Close"
+                onClick={closePasswordPrompt}
+                disabled={busy !== null}
+                className="grid size-8 shrink-0 place-items-center rounded-lg text-[var(--muted)] hover:bg-[var(--elevated)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--foreground)] disabled:opacity-50"
+              >
+                <X size={16} aria-hidden="true" />
+              </button>
+            </div>
+
+            <form
+              className="mt-4 space-y-3"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void handleSwitchWithPassword(passwordTarget.slot);
+              }}
+            >
+              <div className="flex items-center gap-3 rounded-xl bg-[var(--elevated)] px-3 py-2">
+                <span
+                  aria-hidden="true"
+                  className="grid size-9 shrink-0 place-items-center rounded-full bg-[var(--accent)] text-xs font-semibold text-[var(--accent-foreground)]"
+                >
+                  {initials(passwordTarget.fullName)}
+                </span>
+                <span className="min-w-0">
+                  <span className="block truncate text-sm font-medium">
+                    {passwordTarget.fullName}
+                  </span>
+                  <span className="block truncate text-xs text-[var(--muted)]">
+                    {passwordTarget.email}
+                  </span>
+                </span>
+              </div>
+
+              <label
+                htmlFor="switch-password"
+                className="block text-xs font-medium text-[var(--muted)]"
+              >
+                Password
+              </label>
+              <input
+                id="switch-password"
+                type="password"
+                autoFocus
+                autoComplete="current-password"
+                value={passwordInput}
+                onChange={(event) => setPasswordInput(event.target.value)}
+                aria-describedby="switch-password-help"
+                className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+              />
+              <p id="switch-password-help" className="text-[11px] text-[var(--muted)]">
+                This verifies you are the account owner. Each account keeps its own session.
+              </p>
+
+              {passwordError && (
+                <p role="alert" className="text-xs text-red-600 dark:text-red-400">
+                  {passwordError}
+                </p>
+              )}
+
+              <div className="flex justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={closePasswordPrompt}
+                  disabled={busy !== null}
+                  className="rounded-xl px-4 py-2 text-sm font-medium hover:bg-[var(--elevated)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--foreground)] disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={busy !== null || passwordInput.length === 0}
+                  className="flex items-center gap-2 rounded-xl bg-[var(--accent)] px-4 py-2 text-sm font-semibold text-[var(--accent-foreground)] hover:bg-[var(--accent-hover)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--foreground)] disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {busy === passwordTarget.slot ? (
+                    <>
+                      <LoaderCircle size={14} className="animate-spin" aria-hidden="true" />
+                      Switching…
+                    </>
+                  ) : (
+                    "Switch account"
+                  )}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </>
   );
 }

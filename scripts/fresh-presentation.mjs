@@ -34,12 +34,26 @@ for (const [id, members] of [[previous.outgoingPairId, accounts.slice(2, 4)], [p
   assert.equal(pair?.status, "active");
   assert.deepEqual([...pair.technicianIds].sort(), members.map(account => account.uid).sort());
 }
-const oldShift = (await api(1, "/api/operations/shifts")).shifts.find(item => item.id === previous.shiftId);
-if (oldShift?.status === "scheduled" && Date.now() > Math.min(Date.parse(oldShift.scheduledStart) + 60 * 60000, Date.parse(oldShift.scheduledEnd))) {
-  // Retire only the expired disposable fixture through audited application workflows.
-  // The original ready/completed exports and original reference remain untouched.
+// Retire every expired, never-started disposable fixture through audited
+// application workflows, not just the original reference. A previous fresh run
+// leaves its own scheduled shift behind, which would otherwise hold the global
+// slot and block the next roll. The original ready/completed exports and
+// original reference remain untouched.
+const shifts = (await api(1, "/api/operations/shifts")).shifts;
+for (const oldShift of shifts) {
+  if (
+    oldShift.status !== "scheduled" ||
+    Date.now() <= Math.min(
+      Date.parse(oldShift.scheduledStart) + 60 * 60000,
+      Date.parse(oldShift.scheduledEnd)
+    )
+  ) {
+    continue;
+  }
   const oldReport = (await api(1, `/api/operations/shifts/${oldShift.id}/report`)).report;
-  for (const task of oldReport.content.pendingTasks) await api(1, `/api/operations/tasks/${task.id}/lifecycle`, { action: "cancel", reason: "Expired local presentation fixture; preserved checkpoints retain the original evidence." });
+  for (const task of oldReport.content.pendingTasks) {
+    await api(1, `/api/operations/tasks/${task.id}/lifecycle`, { action: "cancel", reason: "Expired local presentation fixture; preserved checkpoints retain the original evidence." });
+  }
   await api(0, `/api/operations/shifts/${oldShift.id}/recover-expired`, {});
 }
 const now = Date.now(), scheduledStart = new Date(now + 10 * 60000).toISOString(), scheduledEnd = new Date(now + 8 * 3600000).toISOString();

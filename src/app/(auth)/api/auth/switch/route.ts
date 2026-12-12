@@ -1,9 +1,4 @@
-
 import { NextRequest, NextResponse } from "next/server";
-
-import {
-  isSameOrigin,
-} from "@/lib/http/same-origin";
 
 import {
   VaultAccountMissingError,
@@ -16,25 +11,28 @@ import {
   verifySessionUid,
 } from "@/lib/auth/account-vault";
 
-import { SESSION_COOKIE } from "@/lib/auth/session-cookie";
+import { isSameOrigin } from "@/lib/http/same-origin";
+
+import { getAdminAuth } from "@/lib/firebase/admin";
+import { SESSION_COOKIE, SESSION_DURATION_MS } from "@/lib/auth/session-cookie";
+import {
+  PasswordReauthenticationError,
+  authenticatePasswordForSession,
+} from "@/lib/auth/password-reauthentication";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-// Switching changes the authorization context, so it carries the same origin
-// rule every other mutating route applies.
-function sameOrigin(request: NextRequest): boolean {
-  return isSameOrigin(request);
-}
-
 export async function POST(request: NextRequest) {
-  if (!sameOrigin(request)) {
+  if (!isSameOrigin(request)) {
     return NextResponse.json({ error: "Invalid request origin." }, { status: 403 });
   }
 
+  // Read body once and keep it in scope.
+  const body: unknown = await request.json();
+
   let slot: unknown;
   try {
-    const body: unknown = await request.json();
     slot =
       body && typeof body === "object"
         ? (body as { slot?: unknown }).slot
@@ -48,10 +46,10 @@ export async function POST(request: NextRequest) {
   }
 
   const getCookie = requestCookieGetter(request);
-
   const state = readVault(getCookie);
-  const account = state.accounts.find((entry) => entry.slot === slot);
 
+  // The account we are switching TO must exist in the vault.
+  const account = state.accounts.find((entry) => entry.slot === slot);
   if (!account) {
     return NextResponse.json(
       { error: new VaultAccountMissingError().message },
@@ -59,41 +57,84 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  // Already the active account: nothing to swap, but the UI still gets a user.
+  // If this is the currently active account, nothing to swap, but the UI still
+  // gets a user payload.
   if (state.activeSlot === slot) {
     return NextResponse.json({
       success: true,
-      user: {
-        uid: account.uid,
-        fullName: account.fullName,
-        email: account.email,
-        role: account.role,
-      },
+      user: { uid: account.uid, fullName: account.fullName, email: account.email, role: account.role },
     });
   }
 
-  const parked = getCookie(parkedSessionCookieName(slot));
+  // ----- Password-required step -----
+  // The user must provide the target account's password to switch.
+  // If no password is supplied, the switch is rejected so that a malicious or
+  // careless click on another account's slot cannot immediately hijack the
+  // session.
+  const password =
+    body && typeof body === "object" && "password" in body
+      ? (body as { password?: string }).password
+      : undefined;
 
-  if (!parked) {
+  if (!password || typeof password !== "string") {
     return NextResponse.json(
-      { error: "That account's session has expired. Sign in to it again." },
-      { status: 409 }
+      { error: "Password is required to switch accounts." },
+      { status: 401 }
     );
   }
 
-  // Revocation-checked: a session revoked at handover cannot be switched back in.
-  const uid = await verifySessionUid(parked);
-
-  if (uid === null || uid !== account.uid) {
+  // Resolve the authoritative account email before verifying. The vault entry
+  // can be stale (a renamed address), and the verifier rejects a mismatched
+  // identity, so we deliberately read the current Auth record.
+  let targetEmail: string;
+  try {
+    const targetUser = await getAdminAuth().getUser(account.uid);
+    if (!targetUser.email) {
+      return NextResponse.json(
+        { error: "That account is no longer available." },
+        { status: 403 }
+      );
+    }
+    targetEmail = targetUser.email;
+  } catch {
     return NextResponse.json(
-      { error: "That account's session has expired. Sign in to it again." },
-      { status: 409 }
+      { error: "That account is no longer available." },
+      { status: 403 }
     );
   }
 
-  // Re-authorize against a fresh profile: a disabled, blocked or role-changed
-  // account can never be reached by switching.
-  const resolved = await resolveVaultAccount(uid);
+  // Verify the supplied password against the target identity and retain the
+  // one-shot id token. The token is only exchanged for a session cookie if the
+  // parked session can no longer be reused (see below); it is never stored.
+  let verifiedIdToken: string;
+  try {
+    const verified = await authenticatePasswordForSession({
+      expectedUid: account.uid,
+      email: targetEmail,
+      password,
+    });
+    verifiedIdToken = verified.idToken;
+  } catch (error) {
+    if (error instanceof PasswordReauthenticationError) {
+      if (
+        error.code === "CONFIGURATION_UNAVAILABLE" ||
+        error.code === "SERVICE_UNAVAILABLE"
+      ) {
+        return NextResponse.json(
+          { error: "Unable to verify the password right now. Try again." },
+          { status: 503 }
+        );
+      }
+    }
+    return NextResponse.json(
+      { error: "Invalid password. Switch aborted." },
+      { status: 401 }
+    );
+  }
+
+  // Re-authorize against a fresh profile before issuing anything: a disabled,
+  // blocked or role-changed account can never be reached by switching.
+  const resolved = await resolveVaultAccount(account.uid);
 
   if (!resolved) {
     return NextResponse.json(
@@ -102,20 +143,41 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  // Prefer the parked session: the normal path remains a pure cookie shuffle
+  // with no token minted. The parked cookie can still be gone or stale after an
+  // emulator restart, an expiry, or a revocation. Because the caller has just
+  // proven the target account's password, re-establishing that session is
+  // equivalent to the sign-in the old error message asked for, so we mint one
+  // fresh session from the verified credential instead of dead-ending.
+  const parked = getCookie(parkedSessionCookieName(slot));
+  const parkedUid = parked ? await verifySessionUid(parked) : null;
+
+  let targetSessionCookie: string;
+  if (parked && parkedUid === account.uid) {
+    targetSessionCookie = parked;
+  } else {
+    try {
+      targetSessionCookie = await getAdminAuth().createSessionCookie(
+        verifiedIdToken,
+        { expiresIn: SESSION_DURATION_MS }
+      );
+    } catch {
+      return NextResponse.json(
+        { error: "Unable to re-establish that session. Try again." },
+        { status: 503 }
+      );
+    }
+  }
+
   const response = NextResponse.json({
     success: true,
-    user: {
-      uid: resolved.uid,
-      fullName: resolved.fullName,
-      email: resolved.email,
-      role: resolved.role,
-    },
+    user: { uid: resolved.uid, fullName: resolved.fullName, email: resolved.email, role: resolved.role },
   });
 
   switchAccount(responseVaultCookies(response, getCookie), state, {
     targetSlot: slot,
     currentSessionCookie: getCookie(SESSION_COOKIE),
-    targetSessionCookie: parked,
+    targetSessionCookie,
   });
 
   return response;
