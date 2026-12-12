@@ -174,13 +174,7 @@ function readOnlyWriteAuthority(
   };
 }
 
-function scheduledReadOnlyAuthority() {
-  return readOnlyWriteAuthority({
-    denial: "shift_not_running",
-    message:
-      "This shift no longer accepts changes, so operational data is read-only.",
-  });
-}
+
 
 test(
   "retrieves no current technician shift using the narrow GET endpoint",
@@ -270,7 +264,7 @@ test(
       });
 
     const writeAuthority =
-      scheduledReadOnlyAuthority();
+      writableWriteAuthority();
 
     await withFetch(
       async () =>
@@ -306,7 +300,7 @@ test(
       });
 
     const writeAuthority =
-      scheduledReadOnlyAuthority();
+      writableWriteAuthority();
 
     await withFetch(
       async () =>
@@ -346,7 +340,7 @@ test(
       });
 
     const writeAuthority =
-      scheduledReadOnlyAuthority();
+      writableWriteAuthority();
 
     await withFetch(
       async () =>
@@ -385,7 +379,7 @@ test(
               canJoin: false,
             }),
           writeAuthority:
-            scheduledReadOnlyAuthority(),
+            writableWriteAuthority(),
         }),
       async () => {
         await assert.rejects(
@@ -420,7 +414,7 @@ test(
           success: true,
           currentShift: withoutBootstrap,
           writeAuthority:
-            scheduledReadOnlyAuthority(),
+            writableWriteAuthority(),
         }),
       async () => {
         await assert.rejects(

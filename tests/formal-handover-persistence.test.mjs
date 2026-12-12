@@ -62,6 +62,11 @@ function loadRoute(actor = { uid: "session-manager", role: "admin", mustChangePa
         if (!id || id.includes("/") || id === "." || id.trim() !== id) throw new OperationError("invalid ID", 400);
         return `handover_${id}`;
       } };
+      if (name === "@/lib/http/same-origin") return {
+        isSameOrigin(request, origin = request.headers.get("origin")) {
+          return Boolean(origin) && origin === request.nextUrl.origin;
+        },
+      };
       throw new Error(`Unexpected route dependency ${name}`);
     },
   });

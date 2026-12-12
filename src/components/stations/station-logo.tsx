@@ -25,6 +25,8 @@ interface StationLogoProps {
   showName?: boolean;
   className?: string;
   compact?: boolean;
+  /** Prominent square tile used on the sign-in screen. */
+  large?: boolean;
 }
 
 export function StationLogo({
@@ -33,24 +35,26 @@ export function StationLogo({
   showName = true,
   className = "",
   compact = false,
+  large = false,
 }: StationLogoProps) {
   const key = stationKey(stationId, stationName);
   const logo = key ? STATION_LOGOS[key] : null;
   const initial = stationName.trim().charAt(0).toUpperCase() || "S";
+  const tileClass = large
+    ? "h-24 w-24 rounded-2xl p-3 shadow-sm sm:h-28 sm:w-28"
+    : `rounded-lg ${compact ? "h-8 w-12" : "h-12 w-16"}`;
 
   return (
     <span className={`inline-flex min-w-0 items-center gap-2 ${className}`}>
       <span
-        className={`flex shrink-0 items-center justify-center overflow-hidden rounded-lg border border-[var(--border)] bg-white ${
-          compact ? "h-8 w-12" : "h-12 w-16"
-        }`}
+        className={`flex shrink-0 items-center justify-center overflow-hidden border border-[var(--border)] bg-white ${tileClass}`}
       >
         {logo ? (
           <Image
             src={logo.src}
             alt={logo.alt}
-            width={compact ? 48 : 64}
-            height={compact ? 32 : 48}
+            width={large ? 96 : compact ? 48 : 64}
+            height={large ? 96 : compact ? 32 : 48}
             className="h-full w-full object-contain"
           />
         ) : (

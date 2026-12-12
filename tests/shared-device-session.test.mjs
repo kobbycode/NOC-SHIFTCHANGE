@@ -188,10 +188,16 @@ test("requireUser redirects: unauthenticated -> /login, forced change -> /change
 // --- Routine logout must NOT revoke the account globally ---------------------
 
 const logoutSource = await readFile(new URL("../src/app/(auth)/api/auth/logout/route.ts", import.meta.url), "utf8");
+const vaultSource = await readFile(new URL("../src/lib/auth/account-vault.ts", import.meta.url), "utf8");
 
-test("logout clears only the session cookie and performs no account-wide revocation", async () => {
-  assert.match(logoutSource, /name:\s*SESSION_COOKIE/);
-  assert.match(logoutSource, /maxAge:\s*0/);
+test("logout ends only the device's own session(s) and performs no account-wide revocation", async () => {
+  // The vault owns the cookie mechanics: "current" ends exactly the acting
+  // account, "all" clears every account parked on this device, and neither
+  // touches the account's other devices.
+  assert.match(logoutSource, /signOutCurrent/);
+  assert.match(logoutSource, /signOutAll/);
+  assert.match(vaultSource, /cookies\.remove\(SESSION_COOKIE\)/);
+  assert.match(vaultSource, /maxAge:\s*0/);
   // These would revoke every device for the user — forbidden as a routine logout.
   for (const forbidden of ["revokeRefreshTokens", "revokeSessions", "revokeSessionCookies"]) {
     assert.doesNotMatch(logoutSource, new RegExp(forbidden), `logout must not call ${forbidden}`);

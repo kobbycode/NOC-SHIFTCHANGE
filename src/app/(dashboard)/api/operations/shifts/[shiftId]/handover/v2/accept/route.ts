@@ -4,6 +4,7 @@ import { getCurrentUser } from "@/lib/auth/session";
 import { getAdminAuth } from "@/lib/firebase/admin";
 import { PasswordReauthenticationError, authenticatePasswordForSession } from "@/lib/auth/password-reauthentication";
 import { applySessionCookie } from "@/lib/auth/session-cookie";
+import { activateAcceptedSession, requestCookieGetter } from "@/lib/auth/account-vault";
 import type {
   AttendanceEvidenceRequest,
   AttendanceTrustedAuthentication,
@@ -298,7 +299,23 @@ export async function POST(request: NextRequest, context: Context) {
         revokedOutgoingTechnicianUids: issuance.revokedOutgoingTechnicianUids,
       },
     }, 200);
-    if (issuance.sessionCookie !== null) applySessionCookie(response, issuance.sessionCookie);
+    if (issuance.sessionCookie !== null) {
+      try {
+        await activateAcceptedSession(
+          response,
+          requestCookieGetter(request),
+          {
+            uid: acceptingTechnicianUid,
+            sessionCookie: issuance.sessionCookie,
+            revokedUids: issuance.revokedOutgoingTechnicianUids,
+          }
+        );
+      } catch {
+        // The acceptance has already committed; vault bookkeeping must never
+        // surface as an acceptance failure. A plain cookie is still correct.
+        applySessionCookie(response, issuance.sessionCookie);
+      }
+    }
     return response;
   } catch (error) {
     return mapHandoverV2ReportError(error, "Equal handover v2 incoming acceptance failed:");

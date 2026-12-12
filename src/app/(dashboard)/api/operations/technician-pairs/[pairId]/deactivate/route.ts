@@ -4,6 +4,10 @@ import {
 } from "next/server";
 
 import {
+  isSameOrigin,
+} from "@/lib/http/same-origin";
+
+import {
   getCurrentUser,
 } from "@/lib/auth/session";
 
@@ -105,16 +109,8 @@ export async function POST(
    * already used by technician-pair creation.
    */
 
-  const origin =
-    request.headers.get("origin");
-
-  const expectedOrigin =
-    process.env.APP_ORIGIN ??
-    request.nextUrl.origin;
-
   if (
-    !origin ||
-    origin !== expectedOrigin
+    !isSameOrigin(request)
   ) {
     return errorResponse(
       "This request is not allowed.",

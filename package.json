@@ -14,6 +14,7 @@
     "test:temporary-technician-start": "node --experimental-strip-types --test tests/temporary-technician-start.test.mjs",
     "test:shift-roster-provisioning": "node --experimental-strip-types --test tests/shift-roster-provisioning.test.mjs",
     "test:shift-join": "node --experimental-strip-types --test tests/shift-join.test.mjs",
+    "test:account-vault": "node --import tsx --conditions=react-server --test tests/account-vault.test.mjs",
     "test:shift-join:emulator": "powershell -NoProfile -ExecutionPolicy Bypass -File tests/run-shift-join-emulator.ps1"
   },
   "overrides": {
@@ -38,6 +39,7 @@
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.3.5",
+    "firebase-tools": "^15.39.0",
     "pdfjs-dist": "^6.4.299",
     "playwright": "^1.62.1",
     "tailwindcss": "^4",

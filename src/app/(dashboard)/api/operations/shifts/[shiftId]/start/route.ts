@@ -5,6 +5,10 @@ import {
 } from "next/server";
 
 import {
+  isSameOrigin,
+} from "@/lib/http/same-origin";
+
+import {
   getCurrentUser,
 } from "@/lib/auth/session";
 
@@ -130,16 +134,11 @@ export async function POST(
     "origin"
   );
 
-  if (origin) {
-    const expectedOrigin =
-      request.nextUrl.origin;
-
-    if (origin !== expectedOrigin) {
-      return errorResponse(
-        "This request is not allowed.",
-        403
-      );
-    }
+  if (origin && !isSameOrigin(request, origin)) {
+    return errorResponse(
+      "This request is not allowed.",
+      403
+    );
   }
 
   /*

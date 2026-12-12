@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { isSameOrigin } from "@/lib/http/same-origin";
 import { getCurrentUser } from "@/lib/auth/session";
 import { getShiftOperations, recordShiftOperation } from "@/lib/operations/shift-operations";
 import { requireTechnicianWriteAuthority } from "@/lib/operations/technician-write-authority-firestore";
@@ -11,7 +12,7 @@ async function handle(request:NextRequest,context:Context,write:boolean) {
     const actor=await getCurrentUser();
     if (!actor) return response({success:false,error:"Sign in to continue."},401);
     if(actor.mustChangePassword) return response({success:false,error:"Change your initial password first."},403);
-    if(write && request.headers.get("origin") !== (process.env.APP_ORIGIN ?? request.nextUrl.origin)) return response({success:false,error:"This request is not allowed."},403);
+    if(write && !isSameOrigin(request)) return response({success:false,error:"This request is not allowed."},403);
     const {shiftId}=await context.params;
     if(write) {
       await requireTechnicianWriteAuthority({ uid: actor.uid, role: actor.role });

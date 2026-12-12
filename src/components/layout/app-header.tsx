@@ -1,13 +1,22 @@
 "use client";
 
 import {
+  Check,
+  LoaderCircle,
   LogOut,
   Menu,
+  Plus,
   UserRound,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
-import type { UserRole } from "@/types/auth";
+import Link from "next/link";
+
+import {
+  ROLE_HOME,
+  isUserRole,
+  type UserRole,
+} from "@/types/auth";
 
 import {
   ROLE_NAVIGATION,
@@ -35,6 +44,28 @@ interface AppHeaderProps {
   onRequestSignOut: () => void;
 }
 
+interface SignedInAccount {
+  slot: string;
+  uid: string;
+  fullName: string;
+  email: string;
+  role: UserRole;
+}
+
+const ROLE_TITLE: Record<UserRole, string> = {
+  admin: "Administrator",
+  supervisor: "Supervisor",
+  technician: "Technician",
+};
+
+function initials(fullName: string): string {
+  const parts = fullName.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "?";
+  const first = parts[0]?.[0] ?? "";
+  const last = parts.length > 1 ? parts[parts.length - 1]?.[0] ?? "" : "";
+  return (first + last).toUpperCase();
+}
+
 export function AppHeader({
   role,
   fullName,
@@ -47,11 +78,125 @@ export function AppHeader({
   const accountRef = useRef<HTMLDivElement>(null);
   const accountButton = useRef<HTMLButtonElement>(null);
   const navigation = ROLE_NAVIGATION[role];
-  const roleTitle = {
-    admin: "Administrator",
-    supervisor: "Supervisor",
-    technician: "Technician",
-  }[role];
+  const roleTitle = ROLE_TITLE[role];
+
+  // Accounts signed in on this device. Fetched only when the menu opens, so the
+  // header costs nothing on every page.
+  const [accounts, setAccounts] = useState<SignedInAccount[]>([]);
+  const [activeUid, setActiveUid] = useState("");
+  const [accountsLoading, setAccountsLoading] = useState(false);
+  const [switchError, setSwitchError] = useState("");
+  const [busy, setBusy] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!accountOpen) return;
+
+    let cancelled = false;
+
+    async function loadAccounts() {
+      setAccountsLoading(true);
+      setSwitchError("");
+
+      try {
+        const response = await fetch("/api/auth/accounts", {
+          credentials: "same-origin",
+          cache: "no-store",
+        });
+
+        if (!response.ok) throw new Error("Unable to load accounts.");
+
+        const result = await response.json();
+
+        if (cancelled) return;
+
+        const list: SignedInAccount[] = Array.isArray(result.accounts)
+          ? result.accounts.filter(
+              (entry: unknown): entry is SignedInAccount =>
+                Boolean(entry) &&
+                typeof entry === "object" &&
+                typeof (entry as SignedInAccount).uid === "string" &&
+                isUserRole((entry as SignedInAccount).role)
+            )
+          : [];
+
+        setAccounts(list);
+        setActiveUid(typeof result.activeUid === "string" ? result.activeUid : "");
+      } catch {
+        if (!cancelled) setSwitchError("Unable to load signed-in accounts.");
+      } finally {
+        if (!cancelled) setAccountsLoading(false);
+      }
+    }
+
+    void loadAccounts();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [accountOpen]);
+
+  async function handleSwitchAccount(slot: string) {
+    if (!slot || busy !== null) return;
+
+    setBusy(slot);
+    setSwitchError("");
+
+    try {
+      const response = await fetch("/api/auth/switch", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ slot }),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.error ?? "Unable to switch account.");
+      }
+
+      const nextRole: unknown = result.user?.role;
+
+      if (!isUserRole(nextRole)) throw new Error("Invalid account role.");
+
+      // A full load makes every server component re-render under the new
+      // identity; a client-side refresh would keep stale server payloads.
+      window.location.assign(ROLE_HOME[nextRole]);
+    } catch (error) {
+      setSwitchError(
+        error instanceof Error ? error.message : "Unable to switch account."
+      );
+      setBusy(null);
+    }
+  }
+
+  async function handleSignOutAll() {
+    if (busy !== null) return;
+
+    setBusy("all");
+    setSwitchError("");
+
+    try {
+      const response = await fetch("/api/auth/logout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ scope: "all" }),
+      });
+
+      if (!response.ok) throw new Error("Unable to sign out.");
+
+      // A hard load is deliberate: the session identity is gone, so every
+      // client and router-cache payload must be discarded.
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+      window.location.assign("/login");
+    } catch (error) {
+      setSwitchError(
+        error instanceof Error ? error.message : "Unable to sign out."
+      );
+      setBusy(null);
+    }
+  }
 
   useEffect(() => {
     if (!accountOpen) return;
@@ -179,12 +324,93 @@ export function AppHeader({
           {accountOpen && (
             <div
               id="dashboard-account-panel"
-              className="absolute right-0 z-40 mt-2 w-56 overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] text-[var(--foreground)] shadow-lg"
+              className="absolute right-0 z-40 mt-2 w-72 max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] text-[var(--foreground)] shadow-lg"
             >
               <div className="border-b border-[var(--border)] px-4 py-3">
                 <p className="text-sm font-semibold wrap-anywhere">{fullName}</p>
                 <p className="mt-1 text-xs text-[var(--muted)]">{roleTitle}</p>
               </div>
+
+              {accountsLoading && (
+                <p className="flex items-center gap-2 border-b border-[var(--border)] px-4 py-3 text-xs text-[var(--muted)]">
+                  <LoaderCircle size={14} className="animate-spin" aria-hidden="true" />
+                  Loading signed-in accounts…
+                </p>
+              )}
+
+              {!accountsLoading && accounts.length > 1 && (
+                <div className="border-b border-[var(--border)] py-1">
+                  <p className="px-4 pt-2 pb-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)]">
+                    Switch account
+                  </p>
+
+                  {accounts.map((account) => {
+                    const isActive = account.uid === activeUid;
+                    const isBusy = busy === account.slot;
+
+                    return (
+                      <button
+                        key={account.slot || account.uid}
+                        type="button"
+                        disabled={isActive || busy !== null}
+                        aria-current={isActive ? "true" : undefined}
+                        onClick={() => handleSwitchAccount(account.slot)}
+                        className="flex min-h-11 w-full items-start gap-3 px-4 py-2 text-left hover:bg-[var(--elevated)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--foreground)] disabled:cursor-default disabled:hover:bg-transparent"
+                      >
+                        <span
+                          aria-hidden="true"
+                          className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-full bg-[var(--elevated)] text-[11px] font-semibold"
+                        >
+                          {initials(account.fullName)}
+                        </span>
+
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm font-medium">
+                            {account.fullName}
+                          </span>
+                          <span className="block truncate text-xs text-[var(--muted)]">
+                            {account.email}
+                          </span>
+                        </span>
+
+                        {isActive && (
+                          <Check
+                            size={16}
+                            className="mt-1 shrink-0"
+                            aria-label="Current account"
+                          />
+                        )}
+                        {isBusy && !isActive && (
+                          <LoaderCircle
+                            size={16}
+                            className="mt-1 shrink-0 animate-spin"
+                            aria-label="Switching account"
+                          />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {switchError && (
+                <p
+                  role="alert"
+                  className="border-b border-[var(--border)] px-4 py-2 text-xs text-red-600 dark:text-red-400"
+                >
+                  {switchError}
+                </p>
+              )}
+
+              <Link
+                href="/login?add=1"
+                onClick={() => setAccountOpen(false)}
+                className="flex min-h-11 w-full items-center gap-2 px-4 py-2 text-left text-sm font-medium hover:bg-[var(--elevated)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--foreground)]"
+              >
+                <Plus size={16} aria-hidden="true" />
+                Add another account
+              </Link>
+
               <button
                 type="button"
                 aria-haspopup="dialog"
@@ -193,11 +419,23 @@ export function AppHeader({
                   setAccountOpen(false);
                   onRequestSignOut();
                 }}
-                className="flex min-h-11 w-full items-center gap-2 px-4 py-2 text-left text-sm font-medium hover:bg-[var(--elevated)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--foreground)]"
+                className="flex min-h-11 w-full items-center gap-2 border-t border-[var(--border)] px-4 py-2 text-left text-sm font-medium hover:bg-[var(--elevated)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--foreground)]"
               >
                 <LogOut size={16} aria-hidden="true" />
                 Sign out
               </button>
+
+              {accounts.length > 1 && (
+                <button
+                  type="button"
+                  disabled={busy !== null}
+                  onClick={handleSignOutAll}
+                  className="flex min-h-11 w-full items-center gap-2 px-4 py-2 text-left text-sm font-medium text-[var(--muted)] hover:bg-[var(--elevated)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--foreground)]"
+                >
+                  <LogOut size={16} aria-hidden="true" />
+                  Sign out of all accounts
+                </button>
+              )}
             </div>
           )}
         </div>

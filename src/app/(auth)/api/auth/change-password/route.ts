@@ -1,6 +1,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
+import { isSameOrigin } from "@/lib/http/same-origin";
 
 import {
   getAdminAuth,
@@ -9,8 +10,13 @@ import {
 
 import {
   getCurrentUser,
-  SESSION_COOKIE,
 } from "@/lib/auth/session";
+
+import {
+  readVault,
+  signOutCurrent,
+  storeVaultCookies,
+} from "@/lib/auth/account-vault";
 
 import {
   PasswordReauthenticationError,
@@ -34,11 +40,8 @@ function errorResponse(
 
 export async function POST(request: NextRequest) {
   // Verify the request origin.
-  const origin = request.headers.get("origin");
-
   if (
-    !origin ||
-    origin !== request.nextUrl.origin
+    !isSameOrigin(request)
   ) {
     return errorResponse(
       "Invalid request origin.",
@@ -217,16 +220,12 @@ export async function POST(request: NextRequest) {
 
     await batch.commit();
 
-    // Clear the current server session.
+    // End only this account's server session. Other accounts parked on this
+    // device keep their own sessions.
     const cookieStore = await cookies();
+    const jar = storeVaultCookies(cookieStore);
 
-    cookieStore.set(SESSION_COOKIE, "", {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
-      path: "/",
-      maxAge: 0,
-    });
+    signOutCurrent(jar, readVault(jar.get));
 
     return NextResponse.json({
       success: true,

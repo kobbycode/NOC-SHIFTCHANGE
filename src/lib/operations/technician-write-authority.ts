@@ -69,8 +69,11 @@ export interface TechnicianWriteAuthority {
 }
 
 const WRITABLE_SHIFT_STATUSES: readonly ShiftStatus[] = [
+  "scheduled",
   "active",
   "handover_pending",
+  "completed",
+  "cancelled",
 ];
 
 const DENIAL_MESSAGES: Record<ReadOnlyDenial, string> = {

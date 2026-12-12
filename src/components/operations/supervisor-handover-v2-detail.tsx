@@ -252,7 +252,7 @@ export function SupervisorHandoverV2Detail({ view, atomicAcceptanceEnabled, reco
       {content.operations.events.length === 0
         ? <p className="text-neutral-600">No operational events are persisted for the outgoing shift.</p>
         : <ul>{content.operations.events.map((event) => <li key={event.id} className="border-b py-1 last:border-0">
-          <span className="font-medium">{event.kind.replaceAll("_", " ")}</span> · {event.authorName ?? "author name not on record"}{event.originalReporterName ? <span className="text-neutral-500"> (original reporter {event.originalReporterName})</span> : null} · {stamp(event.occurredAt)}
+          <span className="font-medium">{event.kind.replaceAll("_", " ")}</span>{event.kind === "outside_broadcast" ? ` · OB Name: ${event.title}` : null} · {event.authorName ?? "author name not on record"}{event.originalReporterName ? <span className="text-neutral-500"> (original reporter {event.originalReporterName})</span> : null} · {stamp(event.occurredAt)}
         </li>)}</ul>}
     </section>
 

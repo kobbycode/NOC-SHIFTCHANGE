@@ -1,4 +1,5 @@
 import { NextRequest,NextResponse } from "next/server";
+import { isSameOrigin } from "@/lib/http/same-origin";
 import { getCurrentUser } from "@/lib/auth/session";
 import { getHandoverReport } from "@/lib/operations/handover-report";
 import { freezeHandoverReport } from "@/lib/operations/freeze-handover-report";
@@ -11,7 +12,7 @@ export async function GET(_request:NextRequest,context:{params:Promise<{shiftId:
 export async function POST(request:NextRequest,context:{params:Promise<{shiftId:string}>}){
  const response=(data:unknown,status=200)=>NextResponse.json(data,{status,headers:{"Cache-Control":"no-store"}});
  try{const actor=await getCurrentUser();if(!actor)return response({success:false,error:"Authentication required."},401);
-  if(actor.mustChangePassword||request.headers.get("origin")!==(process.env.APP_ORIGIN??request.nextUrl.origin))return response({success:false,error:"Request not allowed."},403);
+  if(actor.mustChangePassword||!isSameOrigin(request))return response({success:false,error:"Request not allowed."},403);
   await requireTechnicianWriteAuthority({ uid: actor.uid, role: actor.role });
   const {shiftId}=await context.params;let body:unknown;try{body=await request.json();}catch{return response({success:false,error:"Invalid JSON."},400);}
   return response({success:true,binding:await freezeHandoverReport(actor,shiftId,body)});

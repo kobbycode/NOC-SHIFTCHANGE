@@ -3,6 +3,8 @@
 import type { AppUser } from "@/types/auth";
 import { NextRequest, NextResponse } from "next/server";
 
+import { isSameOrigin } from "@/lib/http/same-origin";
+
 import { FieldValue } from "firebase-admin/firestore";
 
 import {
@@ -127,11 +129,8 @@ function validateInput(
 
 export async function POST(request: NextRequest) {
   // Only accept requests from this application.
-  const origin = request.headers.get("origin");
-
   if (
-    !origin ||
-    origin !== request.nextUrl.origin
+    !isSameOrigin(request)
   ) {
     return respond(
       "This request could not be verified.",

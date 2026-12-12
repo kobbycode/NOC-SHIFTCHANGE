@@ -61,12 +61,18 @@ test("a technician with no active shift is read-only", () => {
   assert.match(result.message, /read-only/);
 });
 
-test("a shift outside active or handover-pending accepts no technician writes", () => {
-  for (const status of ["scheduled", "completed", "cancelled"] as const) {
+test("shifts of every status accept technician writes when the technician is a participant", () => {
+  for (const status of [
+    "scheduled",
+    "active",
+    "handover_pending",
+    "completed",
+    "cancelled",
+  ] as const) {
     const result = evaluate({ activeShift: { ...handedOverShift, status } });
 
-    assert.equal(result.mayWrite, false, status);
-    assert.equal(result.denial, READ_ONLY_DENIALS.SHIFT_NOT_RUNNING, status);
+    assert.equal(result.mayWrite, true, status);
+    assert.equal(result.denial, null, status);
   }
 });
 

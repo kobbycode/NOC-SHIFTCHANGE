@@ -45,11 +45,15 @@ function severityTone(severity: string): string {
 function recordTone(status: string): string {
   switch (status) {
     case "resolved":
+    case "running":
       return "bg-green-100 text-green-700 dark:bg-green-950 dark:text-green-300";
     case "monitoring":
     case "investigating":
+    case "planned":
       return "bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300";
     case "open":
+    case "cancelled":
+    case "off_air":
       return "bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300";
     default:
       return "bg-[var(--elevated)] text-[var(--muted)]";
@@ -126,7 +130,7 @@ export default async function TechnicianSectionsPage() {
     ["Broadcast checks", `${record.counts.broadcastVerified}/${record.counts.broadcastTotal}`],
     ["Faults & activities", record.counts.incidents],
     ["Outside broadcasts", record.counts.outsideBroadcasts],
-    ["Operational records", record.recordsRecorded],
+    ["Equipment locations", record.counts.equipment],
   ] as const;
 
   return (
@@ -226,6 +230,89 @@ export default async function TechnicianSectionsPage() {
         </div>
       </section>
 
+      <section
+        aria-labelledby="sections-equipment-title"
+        className="space-y-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 id="sections-equipment-title" className="text-lg font-semibold">
+            Equipment &amp; locations
+          </h2>
+          <span className="text-xs text-[var(--muted)]">
+            {record.equipment.length} recorded
+          </span>
+        </div>
+
+        {record.equipment.length === 0 ? (
+          <p className="text-sm text-[var(--muted)]">
+            No equipment or station locations have been recorded this shift.
+          </p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[48rem] border-collapse text-left text-sm">
+              <thead className="bg-[var(--elevated)] text-xs uppercase tracking-wide text-[var(--muted)]">
+                <tr>
+                  <th scope="col" className="px-3 py-3 font-semibold">
+                    Equipment / location
+                  </th>
+                  <th scope="col" className="px-3 py-3 font-semibold">
+                    Source
+                  </th>
+                  <th scope="col" className="px-3 py-3 font-semibold">
+                    Record
+                  </th>
+                  <th scope="col" className="px-3 py-3 font-semibold">
+                    Status
+                  </th>
+                  <th scope="col" className="px-3 py-3 font-semibold">
+                    Recorded
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {record.equipment.map((item) => (
+                  <tr
+                    key={`${item.section}-${item.name}`}
+                    className="border-t border-[var(--border)] align-top"
+                  >
+                    <td className="px-3 py-3 font-medium">{item.name}</td>
+                    <td className="px-3 py-3 text-[var(--muted)]">
+                      {item.section}
+                    </td>
+                    <td className="px-3 py-3">
+                      <p className="text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">
+                        {item.section === "Outside broadcast"
+                          ? "OB Name"
+                          : "Fault / activity"}
+                      </p>
+                      <p className="font-medium">{item.title}</p>
+                      {item.actionTaken && (
+                        <p className="mt-1 text-xs text-[var(--muted)]">
+                          {item.actionTaken}
+                        </p>
+                      )}
+                    </td>
+                    <td className="px-3 py-3">
+                      <span
+                        className={`rounded-full px-2.5 py-1 text-xs font-medium ${recordTone(
+                          item.status,
+                        )}`}
+                      >
+                        {humanize(item.status)}
+                      </span>
+                    </td>
+                    <td className="px-3 py-3 text-[var(--muted)]">
+                      {formatDateTime(item.occurredAt)}
+                      <span className="block text-xs">{item.authorName}</span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
       <div className="grid gap-4 lg:grid-cols-2">
         <section
           aria-labelledby="sections-faults-title"
@@ -290,7 +377,7 @@ export default async function TechnicianSectionsPage() {
 
           {record.outsideBroadcasts.length === 0 ? (
             <p className="mt-3 text-sm text-[var(--muted)]">
-              No outside broadcasts have been recorded this shift.
+              No OB recorded.
             </p>
           ) : (
             <ul className="mt-4 space-y-3">
@@ -300,7 +387,12 @@ export default async function TechnicianSectionsPage() {
                   className="rounded-xl border border-[var(--border)] bg-[var(--elevated)] p-4"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-2">
-                    <p className="font-semibold">{broadcast.title}</p>
+                    <div>
+                      <p className="text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">
+                        OB Name
+                      </p>
+                      <p className="font-semibold">{broadcast.title}</p>
+                    </div>
                     <span
                       className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-medium ${recordTone(
                         broadcast.runningStatus,
@@ -358,7 +450,7 @@ export default async function TechnicianSectionsPage() {
           </p>
         ) : (
           <p className="mt-3 text-sm text-[var(--muted)]">
-            No declaration recorded yet.
+            No OB recorded and no declaration has been made yet.
           </p>
         )}
       </section>

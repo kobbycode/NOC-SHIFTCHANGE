@@ -234,6 +234,9 @@ export function HandoverReport({ report }: { report: HandoverReportView }) {
         <p className="mb-3 text-sm">
           Section status: {label(operations.completeness.outsideBroadcast)}
         </p>
+        {operations.latest.filter(record => record.kind === "outside_broadcast" || record.kind === "no_ob").length === 0 && (
+          <p className="mb-3 text-sm">No OB recorded.</p>
+        )}
         {operations.latest
           .filter(record => record.kind === "outside_broadcast" || record.kind === "no_ob")
           .map(record => (
@@ -250,7 +253,7 @@ export function HandoverReport({ report }: { report: HandoverReportView }) {
               </p>
               {record.kind === "outside_broadcast" ? (
                 <>
-                  <h3 className="font-semibold">{record.title}</h3>
+                  <h3 className="font-semibold">OB Name: {record.title}</h3>
                   <p>Radio Station: {record.location}</p>
                   <p>Start time: {show(record.occurredAt)}</p>
                   <p>Running status: {label(record.runningStatus)}</p>
@@ -273,7 +276,7 @@ export function HandoverReport({ report }: { report: HandoverReportView }) {
                 </>
               ) : (
                 <p>
-                  No outside broadcasts during this shift — {record.authorName},
+                  No OB recorded during this shift — {record.authorName},
                   {" "}{show(record.createdAt)}
                 </p>
               )}

@@ -87,6 +87,11 @@ function fixture(options = {}) {
           };
         },
       };
+      if (name === "@/lib/http/same-origin") return {
+        isSameOrigin(request, origin = request.headers.get("origin")) {
+          return Boolean(origin) && origin === (options.env?.APP_ORIGIN ?? request.nextUrl.origin);
+        },
+      };
       throw new Error(`Unexpected dependency ${name}`);
     },
   });

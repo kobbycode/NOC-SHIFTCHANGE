@@ -51,6 +51,11 @@ function fixture(options = {}) {
         const error = new HandoverDomainError("Malformed authoritative handover disposition; administrator review required."); exact(error, HandoverDomainError, 409, error.message); throw error;
       } return "deterministic-id";
     } };
+    if (name === "@/lib/http/same-origin") return {
+      isSameOrigin(request, origin = request.headers.get("origin")) {
+        return Boolean(origin) && origin === (options.env?.APP_ORIGIN ?? request.nextUrl.origin);
+      },
+    };
     throw new Error(`Unexpected dependency ${name}`);
   }, { process: { env: options.env ?? {} }, console: { error: (...args) => logs.push(args) } });
   return { calls, logs, run: (value = body(), origin = "https://example.test", shiftId = "outgoing", taskId = "task", badJson = false) => exports.POST({

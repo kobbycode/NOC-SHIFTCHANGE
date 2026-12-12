@@ -1,5 +1,6 @@
 import "server-only";
 import { NextRequest } from "next/server";
+import { isSameOrigin } from "@/lib/http/same-origin";
 import { getCurrentUser } from "@/lib/auth/session";
 import { listInbox, unreadCount } from "@/lib/notifications/notification-service";
 import { notificationsEnabled } from "@/lib/notifications/notification-outbox";
@@ -19,8 +20,7 @@ export async function GET(request: NextRequest) {
     return respond({ success: false, error: "Your account cannot view this inbox." }, 403);
   }
   const origin = request.headers.get("origin");
-  const expected = process.env.APP_ORIGIN ?? new URL(request.url).origin;
-  if (origin && origin !== expected) return respond({ success: false, error: "Invalid request origin." }, 403);
+  if (origin && !isSameOrigin(request, origin)) return respond({ success: false, error: "Invalid request origin." }, 403);
   const items = await listInbox(actor.uid, 50);
   const unread = await unreadCount(actor.uid);
   return respond({ success: true, items, unread }, 200);

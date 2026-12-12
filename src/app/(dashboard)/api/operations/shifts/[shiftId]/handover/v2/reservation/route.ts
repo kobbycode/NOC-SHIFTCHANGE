@@ -1,5 +1,6 @@
 import "server-only";
 import { NextRequest, NextResponse } from "next/server";
+import { isSameOrigin } from "@/lib/http/same-origin";
 import { getCurrentUser } from "@/lib/auth/session";
 import { getAdminFirestore } from "@/lib/firebase/admin";
 import { AssignmentOperationError } from "@/lib/operations/assignment-transaction";
@@ -53,8 +54,7 @@ async function sessionTechnician() {
 }
 
 function sameOrigin(request: NextRequest) {
-  const expectedOrigin = process.env.APP_ORIGIN ?? request.nextUrl.origin;
-  return request.headers.get("origin") === expectedOrigin;
+  return isSameOrigin(request);
 }
 
 export async function GET(request: NextRequest, context: Context) {

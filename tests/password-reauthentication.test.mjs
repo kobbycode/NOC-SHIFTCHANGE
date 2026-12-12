@@ -319,6 +319,27 @@ function routeFixture(overrides = {}) {
           });
         },
       };
+      // The route ends only the acting account's session through the vault; this
+      // shim delegates to the same fake cookie store so the event stays visible.
+      // Cookie options mirror the real adapter (NODE_ENV=production here).
+      if (specifier === "@/lib/auth/account-vault") return {
+        readVault: () => ({ accounts: [], activeSlot: null }),
+        storeVaultCookies: (store) => ({
+          get: () => undefined,
+          set: (name, value) =>
+            store.set(name, value, { httpOnly: true, secure: true, sameSite: "lax", path: "/" }),
+          remove: (name) =>
+            store.set(name, "", { httpOnly: true, secure: true, sameSite: "lax", path: "/", maxAge: 0 }),
+        }),
+        signOutCurrent(cookies) { cookies.remove("__session"); },
+      };
+      // The route now shares the loopback-aware origin helper; this shim keeps
+      // the same comparison the route used before (APP_ORIGIN, else nextUrl).
+      if (specifier === "@/lib/http/same-origin") return {
+        isSameOrigin(request, origin = request.headers.get("origin")) {
+          return Boolean(origin) && origin === request.nextUrl.origin;
+        },
+      };
       throw new Error(`Unexpected route dependency: ${specifier}`);
     },
   });

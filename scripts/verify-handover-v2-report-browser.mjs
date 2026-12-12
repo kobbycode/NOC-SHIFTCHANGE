@@ -389,7 +389,7 @@ async function main() {
     for (const expected of [
       seeded.shiftId, seeded.reservedIncomingShiftId,
       seeded.names.outgoingA, seeded.names.outgoingB, seeded.names.incomingA, seeded.names.incomingB,
-      "Joy FM", "Adom FM", "Asempa FM", "Hitz FM", "on_air", "Outside: Outside van feed",
+      "Joy FM", "Adom FM", "Asempa FM", "Hitz FM", "on_air", "OB Name: Outside van feed",
       "Blockers (0)", "Live consolidated evidence", "No preparation exists yet", "Accra Engineering Suite",
     ]) {
       assert.ok(loaded.includes(expected), `The loaded report must show ${expected}.`);

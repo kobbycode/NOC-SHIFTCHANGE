@@ -65,6 +65,11 @@ function fixture(overrides = {}) {
       if (name.endsWith("/auth/session")) return { getCurrentUser: async () => session };
       if (name.endsWith("/types/auth")) return { isUserRole: role => ["admin", "supervisor", "technician"].includes(role) };
       if (name.endsWith("/errors/messages")) return { getErrorMessage: key => key, getFirebaseErrorMessage: () => "error" };
+      if (name === "@/lib/http/same-origin") return {
+        isSameOrigin(request, origin = request.headers.get("origin")) {
+          return Boolean(origin) && origin === request.nextUrl.origin;
+        },
+      };
       throw new Error(name);
     },
   });

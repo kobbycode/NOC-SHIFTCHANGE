@@ -1,5 +1,6 @@
 import "server-only";
 import { NextRequest, NextResponse } from "next/server";
+import { isSameOrigin } from "@/lib/http/same-origin";
 import { getCurrentUser } from "@/lib/auth/session";
 import { AssignmentOperationError } from "@/lib/operations/assignment-transaction";
 import { HandoverDomainError, createHandoverDocumentId } from "@/lib/operations/handover-domain";
@@ -18,8 +19,7 @@ async function handle(request: NextRequest, context: Context, operation: "initia
   if ((actor.role !== "admin" && actor.role !== "supervisor") || actor.mustChangePassword) {
     return errorResponse("Your account is not authorized to manage handover reservations.", 403);
   }
-  const expectedOrigin = process.env.APP_ORIGIN ?? request.nextUrl.origin;
-  if (request.headers.get("origin") !== expectedOrigin) return errorResponse("Invalid request origin.", 403);
+  if (!isSameOrigin(request)) return errorResponse("Invalid request origin.", 403);
   try {
     const { shiftId } = await context.params;
     createHandoverDocumentId(shiftId);

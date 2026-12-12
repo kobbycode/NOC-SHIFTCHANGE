@@ -8,7 +8,19 @@ import {
 
 import { isUserRole } from "@/types/auth";
 
-import { SESSION_DURATION_MS, applySessionCookie } from "@/lib/auth/session-cookie";
+import {
+  SESSION_COOKIE,
+  SESSION_DURATION_MS,
+  applySessionCookie,
+} from "@/lib/auth/session-cookie";
+
+import {
+  VaultLimitError,
+  activateAccount,
+  readVault,
+  requestCookieGetter,
+  responseVaultCookies,
+} from "@/lib/auth/account-vault";
 
 export const runtime = "nodejs";
 
@@ -84,18 +96,66 @@ export async function POST(request: NextRequest) {
       }
     );
 
+    // Narrowing guard: the combined check above already rejects this case.
+    if (!isUserRole(profile.role)) {
+      return NextResponse.json(
+        { error: "Account access is unavailable." },
+        { status: 403 }
+      );
+    }
+
+    const role = profile.role;
+
     const response = NextResponse.json({
       user: {
         uid: decoded.uid,
         fullName: profile.fullName,
         email: authUser.email,
-        role: profile.role,
+        role,
         mustChangePassword:
           profile.mustChangePassword === true,
       },
     });
 
-    applySessionCookie(response, sessionCookie);
+    // Keep this account alongside any others already signed in on this device,
+    // the way a mail client keeps several accounts and switches between them.
+    const account = {
+      uid: decoded.uid,
+      fullName:
+        typeof profile.fullName === "string" &&
+        profile.fullName.length > 0
+          ? profile.fullName
+          : authUser.email ?? "Account",
+      email:
+        authUser.email ??
+        (typeof profile.email === "string" ? profile.email : ""),
+      role,
+    };
+
+    try {
+      const getCookie = requestCookieGetter(request);
+
+      activateAccount(
+        responseVaultCookies(response, getCookie),
+        readVault(getCookie),
+        {
+          account,
+          sessionCookie,
+          currentSessionCookie: getCookie(SESSION_COOKIE),
+        }
+      );
+    } catch (error) {
+      // Hitting the account ceiling is a real answer the user can act on.
+      if (error instanceof VaultLimitError) {
+        return NextResponse.json(
+          { error: error.message },
+          { status: 409 }
+        );
+      }
+
+      // Vault bookkeeping must never block an otherwise valid sign-in.
+      applySessionCookie(response, sessionCookie);
+    }
 
     return response;
   } catch {

@@ -1,6 +1,7 @@
 import "server-only";
 
 import { NextRequest, NextResponse } from "next/server";
+import { isSameOrigin } from "@/lib/http/same-origin";
 import { AssignmentOperationError } from "./assignment-transaction";
 import { AttendanceEvidenceDomainError } from "./attendance-evidence-domain";
 import { AttendanceReadDomainError } from "./attendance-read-domain";
@@ -48,8 +49,7 @@ export function mapHandoverV2ReportError(error: unknown, fallback: string) {
 }
 
 export function sameOrigin(request: NextRequest) {
-  const expectedOrigin = process.env.APP_ORIGIN ?? request.nextUrl.origin;
-  return request.headers.get("origin") === expectedOrigin;
+  return isSameOrigin(request);
 }
 
 function exactBody(

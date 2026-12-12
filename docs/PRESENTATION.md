@@ -48,7 +48,7 @@ Credentials are in the ignored local file **`.demo/credentials.json`**; scenario
 | Incoming pair | Yaw Darko | `yaw.darko@shiftchange.test` |
 | Incoming pair | Abena Sarpong | `abena.sarpong@shiftchange.test` |
 
-Use a separate browser profile per person; tabs in one profile share the application session cookie.
+One device can hold every participant at once. Sign in as the first person, then use the header account menu → **Add another account** for each of the others (up to four). Switching between them from the same menu is instant and never asks for a password, because each signed-in person keeps their own server session parked on the device. **Sign out** ends only the active account; **Sign out of all accounts** clears the device. Switching identity does not carry a password anywhere: every handover confirmation still requires that person's own password.
 
 ## What the checkpoint already contains
 
@@ -67,6 +67,8 @@ The technician workspace **Shift Operations** is a single page with five tabs: *
 ### 2. Technician signs in and changes the password
 
 Sign in with the account's assigned email and temporary password, complete the required change (a new password of 12–128 characters), then sign in again. Repeat for every account used in the demonstration; an account with a pending password change cannot be paired or start work.
+
+Sign each following person in through the header account menu → **Add another account** rather than a second browser window. The menu lists everyone signed in on this device, marks the active account, and switches between them instantly.
 
 ### 3. Outgoing technicians start the shift
 
@@ -92,13 +94,13 @@ The record is continued, not replaced: the next team sees who acted, in which or
 
 ### 6. Outside broadcasts
 
-In **Shift Operations**, open the **Outside broadcasts** tab and record the event name, start time, **Radio Station**, running status, technical issues and remarks. All six fields print in the technician consolidated report under **E. Outside broadcasts**. For a shift with no outside broadcasts, use the explicit **No outside broadcasts during this shift** declaration instead; never combine it with a real outside-broadcast record.
+In **Shift Operations**, open the **Outside broadcasts** tab and record the **OB Name**, start time, **Radio Station**, running status, technical issues and remarks. All six fields print in the technician consolidated report under **E. Outside broadcasts**, and the **OB Name** labels the record wherever the OB appears. For a shift with no outside broadcasts, use the explicit **No OB recorded during this shift** declaration instead; never combine it with a real outside-broadcast record.
 
 ### 7. Assigned tasks
 
 Open **My Tasks** and walk the real sequence: **Accept Assignment**, **Start Task** where the responsibility permits it, **Submit for Verification** once the work is done. Submission is not verified completion. Leave one task unfinished so it appears in the handover.
 
-Also show **Notifications**, **Sections Record** (a read-only summary) and **Equipment**, which help a technician review their own information.
+Also show **Notifications**, **Sections Record** (a read-only summary that includes the shift's equipment and locations) and **Equipment** (the station checks and every equipment/location captured against faults and OBs), which help a technician review their own information.
 
 ### 8. Outgoing technician begins the handover
 

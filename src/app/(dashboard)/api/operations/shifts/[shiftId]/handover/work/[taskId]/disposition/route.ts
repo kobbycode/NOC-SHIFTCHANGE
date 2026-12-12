@@ -1,5 +1,6 @@
 import "server-only";
 import { NextRequest, NextResponse } from "next/server";
+import { isSameOrigin } from "@/lib/http/same-origin";
 import { getCurrentUser } from "@/lib/auth/session";
 import { AssignmentOperationError } from "@/lib/operations/assignment-transaction";
 import { HandoverDomainError, createHandoverDocumentId } from "@/lib/operations/handover-domain";
@@ -21,8 +22,7 @@ export async function POST(request: NextRequest, context: Context) {
     if ((actor.role !== "admin" && actor.role !== "supervisor") || actor.mustChangePassword !== false) {
       return failure("Only eligible supervisors or admins can classify handover work.", 403);
     }
-    const expectedOrigin = process.env.APP_ORIGIN ?? request.nextUrl.origin;
-    if (request.headers.get("origin") !== expectedOrigin) return failure("Invalid request origin.", 403);
+    if (!isSameOrigin(request)) return failure("Invalid request origin.", 403);
     const { shiftId, taskId } = await context.params;
     createHandoverWorkDispositionDocumentId({ outgoingShiftId: shiftId,
       handoverDocumentId: createHandoverDocumentId(shiftId), taskId });

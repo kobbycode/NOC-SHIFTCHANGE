@@ -102,7 +102,7 @@ export function HandoverReportRegister({
                       {formatDate(report.shiftDate ?? report.scheduledStart)}
                     </h2>
                     <p className="mt-1 text-sm text-[var(--muted)]">
-                      Frozen {formatDateTime(report.frozenAt)} by {report.frozenBy}
+                      Frozen {formatDateTime(report.frozenAt)} by {report.frozenByName ?? report.frozenBy}
                       {" · "}
                       Version {report.version}
                     </p>

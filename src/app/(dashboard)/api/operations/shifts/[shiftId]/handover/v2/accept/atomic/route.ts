@@ -2,6 +2,7 @@ import "server-only";
 import { NextRequest } from "next/server";
 import { getCurrentUser } from "@/lib/auth/session";
 import { applySessionCookie } from "@/lib/auth/session-cookie";
+import { activateAcceptedSession, requestCookieGetter } from "@/lib/auth/account-vault";
 import {
   ACCEPTANCE_RESPONSE_CODES,
   atomicRespond,
@@ -148,7 +149,22 @@ export async function POST(request: NextRequest, context: Context) {
         revokedOutgoingTechnicianUids: issuance.revokedOutgoingTechnicianUids,
       },
     }, 200);
-    if (issuance.sessionCookie !== null) applySessionCookie(response, issuance.sessionCookie);
+    if (issuance.sessionCookie !== null) {
+      try {
+        await activateAcceptedSession(
+          response,
+          requestCookieGetter(request),
+          {
+            uid: sessionCredential.acceptingTechnicianUid,
+            sessionCookie: issuance.sessionCookie,
+            revokedUids: issuance.revokedOutgoingTechnicianUids,
+          }
+        );
+      } catch {
+        // Acceptance has committed; vault bookkeeping must never surface as one.
+        applySessionCookie(response, issuance.sessionCookie);
+      }
+    }
     return response;
   } catch (error) {
     return mapAtomicAcceptanceError(error, "Atomic incoming acceptance failed:");

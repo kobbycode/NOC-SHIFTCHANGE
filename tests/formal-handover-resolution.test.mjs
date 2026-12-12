@@ -52,6 +52,11 @@ function fixture(options = {}) {
       }
       return `handover_${id}`;
     } };
+    if (name === "@/lib/http/same-origin") return {
+      isSameOrigin(request, origin = request.headers.get("origin")) {
+        return Boolean(origin) && origin === (options.env?.APP_ORIGIN ?? request.nextUrl.origin);
+      },
+    };
     throw new Error(`Unexpected dependency ${name}`);
   }, { process: { env: options.env ?? {} }, console: { error: (...args) => logs.push(args) } });
   const run = async (value = body(), origin = "https://example.test", shiftId = "outgoing", malformed = false) => route.POST({

@@ -47,7 +47,7 @@ export function HandoverSectionE({ rows }: HandoverSectionEProps) {
           ];
           return (
             <div key={row.recordId}>
-              <h3 className="text-sm font-semibold">{row.title}</h3>
+              <h3 className="text-sm font-semibold">OB Name: {row.title}</h3>
               <table className="mt-2 w-full border-collapse text-left text-sm">
                 <thead>
                   <tr className="border-b border-[var(--border)]">
@@ -80,7 +80,7 @@ export function HandoverSectionE({ rows }: HandoverSectionEProps) {
           );
         })}
         {rows.length === 0 ? (
-          <p className="text-sm">No outside broadcast has been recorded for this shift.</p>
+          <p className="text-sm">No OB recorded.</p>
         ) : null}
       </div>
     </section>

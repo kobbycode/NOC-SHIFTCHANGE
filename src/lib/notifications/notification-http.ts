@@ -1,5 +1,6 @@
 import "server-only";
 import { NextRequest, NextResponse } from "next/server";
+import { isSameOrigin } from "@/lib/http/same-origin";
 import { AssignmentOperationError } from "@/lib/operations/assignment-transaction";
 
 // TECH-HO-RECOVERY-09L — shared HTTP helpers for notification routes. Origin
@@ -11,8 +12,7 @@ export function respond(payload: Record<string, unknown>, status: number) {
 }
 
 export function sameOrigin(request: NextRequest): boolean {
-  const expectedOrigin = process.env.APP_ORIGIN ?? request.nextUrl.origin;
-  return request.headers.get("origin") === expectedOrigin;
+  return isSameOrigin(request);
 }
 
 function identifier(value: unknown, max: number, label: string): string {

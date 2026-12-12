@@ -15,6 +15,7 @@ export interface HandoverReportRow {
   scheduledStart: string | null;
   frozenAt: string;
   frozenBy: string;
+  frozenByName: string | null;
   reason: string | null;
   correctionNote: string | null;
   outgoingTeam: string[];
@@ -220,6 +221,7 @@ export async function getHandoverReportRegister(
       scheduledStart: report.scheduledStart,
       frozenAt: report.frozenAt,
       frozenBy: names.get(report.frozenBy) ?? "Account unavailable",
+      frozenByName: names.get(report.frozenBy) ?? null,
       reason: report.reason,
       correctionNote: report.correctionNote,
       outgoingTeam: readTeam(report.participants, "outgoing", names),

@@ -4,6 +4,8 @@ import { useState, type RefObject } from "react";
 import { useRouter } from "next/navigation";
 import { LoaderCircle } from "lucide-react";
 
+import { ROLE_HOME, isUserRole } from "@/types/auth";
+
 interface SignOutDialogProps {
   dialogRef: RefObject<HTMLDialogElement | null>;
   onSignedOut: () => void;
@@ -38,8 +40,19 @@ export function SignOutDialog({ dialogRef, onSignedOut }: SignOutDialogProps) {
         );
       }
 
+      const result: unknown = await response.json().catch(() => null);
+      const nextRole = (result as { user?: { role?: unknown } } | null)?.user?.role;
+
       dialogRef.current?.close();
       onSignedOut();
+
+      if (isUserRole(nextRole)) {
+        // Another account is still signed in on this device. A hard load makes
+        // every server component re-render under that identity.
+        window.location.assign(ROLE_HOME[nextRole]);
+        return;
+      }
+
       router.replace("/login");
       router.refresh();
     } catch {
@@ -64,7 +77,8 @@ export function SignOutDialog({ dialogRef, onSignedOut }: SignOutDialogProps) {
     >
       <h2 id="logout-title" className="text-lg font-semibold">Sign out?</h2>
       <p id="logout-description" className="mt-2 text-sm text-[var(--muted)]">
-        This will end your current ShiftChange session.
+        This will end your current ShiftChange session. Any other accounts
+        signed in on this device stay signed in.
       </p>
 
       {logoutError && (

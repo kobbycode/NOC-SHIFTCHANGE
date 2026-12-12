@@ -542,7 +542,7 @@ export function EqualHandoverWorkflowV2({ uid, initialState, atomicAcceptanceEna
         <ul className="space-y-2">{content.operations.broadcast.map(item => <li key={item.stationId} className="flex flex-wrap items-center gap-2"><StationLogo stationId={item.stationId} stationName={item.stationName} compact /> <span>{item.observation ? `${item.observation.kind === "broadcast" ? item.observation.status : "observed"} · ${accra(item.observation.occurredAt)}` : "no verified observation"}</span></li>)}</ul>
         <p>Outside broadcasts: {content.operations.completeness.outsideBroadcast.replaceAll("_", " ")}</p>
         <details className="space-y-1"><summary className="cursor-pointer font-semibold">Event log ({content.operations.events.length})</summary>
-          <ul>{content.operations.events.map(event => <li key={event.id}>{accra(event.occurredAt)} · {event.kind === "incident" ? `${event.title} (${event.severity})` : event.kind === "broadcast" ? `${event.stationName} ${event.status}` : event.kind === "outside_broadcast" ? `Outside: ${event.title}` : "No outside broadcast declared"}</li>)}</ul>
+          <ul>{content.operations.events.some(event => event.kind === "outside_broadcast" || event.kind === "no_ob") ? null : <li>No OB recorded.</li>}{content.operations.events.map(event => <li key={event.id}>{accra(event.occurredAt)} · {event.kind === "incident" ? `${event.title} (${event.severity})` : event.kind === "broadcast" ? `${event.stationName} ${event.status}` : event.kind === "outside_broadcast" ? `OB Name: ${event.title}` : "No outside broadcast declared"}</li>)}</ul>
         </details>
         <p className="italic">A missing fault record is not proof that no faults occurred.</p>
       </div>

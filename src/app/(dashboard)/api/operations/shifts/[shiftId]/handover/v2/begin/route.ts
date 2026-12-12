@@ -1,5 +1,6 @@
 import "server-only";
 import { NextRequest, NextResponse } from "next/server";
+import { isSameOrigin } from "@/lib/http/same-origin";
 import { getCurrentUser } from "@/lib/auth/session";
 import { AssignmentOperationError } from "@/lib/operations/assignment-transaction";
 import { HandoverDomainError } from "@/lib/operations/handover-domain";
@@ -57,8 +58,7 @@ export async function POST(request: NextRequest, context: Context) {
   if (actor.role !== "technician" || actor.mustChangePassword) {
     return respond("Your account is not authorized to begin this handover.", 403);
   }
-  const expectedOrigin = process.env.APP_ORIGIN ?? request.nextUrl.origin;
-  if (request.headers.get("origin") !== expectedOrigin) return respond("Invalid request origin.", 403);
+  if (!isSameOrigin(request)) return respond("Invalid request origin.", 403);
 
   try {
     await requireTechnicianWriteAuthority({ uid: actor.uid, role: actor.role });

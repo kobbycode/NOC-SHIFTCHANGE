@@ -178,6 +178,11 @@ function routeFixture(injection, actor = { uid: "manager", role: "admin", mustCh
       if (name === "@/lib/auth/session") return { getCurrentUser: async () => actor };
       if (name === "@/lib/operations/formal-handover-transfer") return { parseFormalHandoverTransferRequest: load("lib/operations/formal-handover-transfer").parseFormalHandoverTransferRequest,
         persistFormalHandoverTransfer: async input => { calls.push(input); if (injected instanceof Error || injected?.name?.endsWith("Error")) throw injected; return injected ?? { status: "TRANSFERRED", receipt: {} }; } };
+      if (name === "@/lib/http/same-origin") return {
+        isSameOrigin(request, origin = request.headers.get("origin")) {
+          return Boolean(origin) && origin === request.nextUrl.origin;
+        },
+      };
       if (name.startsWith("@/")) return load(name.slice(2)); throw new Error(name);
     } });
   const request = (body = { expectedRevision: 1, expectedSnapshotHash: "a".repeat(64) }, origin = "https://app.example") => ({

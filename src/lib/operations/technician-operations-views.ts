@@ -18,6 +18,16 @@ export interface StationRecordRow {
   remarks: string;
 }
 
+export interface EquipmentLocationRow {
+  name: string;
+  section: "Fault / activity" | "Outside broadcast";
+  title: string;
+  status: string;
+  actionTaken: string;
+  occurredAt: string;
+  authorName: string;
+}
+
 export interface TechnicianSectionsRecordView {
   stations: StationRecordRow[];
   incidents: {
@@ -43,12 +53,14 @@ export interface TechnicianSectionsRecordView {
     remarks: string;
     authorName: string;
   } | null;
+  equipment: EquipmentLocationRow[];
   counts: {
     broadcastVerified: number;
     broadcastTotal: number;
     incidents: number;
     outsideBroadcasts: number;
     noOb: number;
+    equipment: number;
   };
   missingStations: string[];
   outsideBroadcastCompleteness: string;
@@ -63,19 +75,12 @@ export interface TechnicianEquipmentView {
     occurredAt: string | null;
     authorName: string | null;
   }[];
-  locations: {
-    name: string;
-    section: "Fault / activity" | "Outside broadcast";
-    title: string;
-    status: string;
-    actionTaken: string;
-    occurredAt: string;
-    authorName: string;
-  }[];
+  locations: EquipmentLocationRow[];
   counts: {
     verifiedStations: number;
     totalStations: number;
     locations: number;
+    outsideBroadcasts: number;
   };
 }
 
@@ -92,6 +97,61 @@ function newestFirst<T extends { occurredAt: string; createdAt: string; id: stri
 
 function isVerified(status: string | null): boolean {
   return status === "on_air" || status === "off_air" || status === "degraded";
+}
+
+// One row per distinct equipment/location captured in a fault or OB record.
+// The newest event for a location wins, so a later update refreshes its status
+// and issues rather than surfacing the original report again.
+function deriveEquipmentLocations(
+  events: readonly ShiftOperationEvent[],
+): EquipmentLocationRow[] {
+  const byLocation = new Map<
+    string,
+    EquipmentLocationRow & { createdAt: string }
+  >();
+
+  for (const event of events) {
+    if (event.kind !== "incident" && event.kind !== "outside_broadcast") continue;
+
+    const name = event.location.trim();
+
+    if (!name) continue;
+
+    const key = name.toLowerCase();
+    const existing = byLocation.get(key);
+
+    if (
+      existing &&
+      (existing.occurredAt.localeCompare(event.occurredAt) > 0 ||
+        (existing.occurredAt === event.occurredAt &&
+          existing.createdAt.localeCompare(event.createdAt) > 0))
+    ) {
+      continue;
+    }
+
+    byLocation.set(key, {
+      name,
+      section: event.kind === "incident" ? "Fault / activity" : "Outside broadcast",
+      title: event.title,
+      status: event.kind === "incident" ? event.status : event.runningStatus,
+      actionTaken: event.kind === "incident" ? event.actionTaken : event.technicalIssues,
+      occurredAt: event.occurredAt,
+      authorName: event.authorName,
+      createdAt: event.createdAt,
+    });
+  }
+
+  return [...byLocation.values()]
+    .sort((a, b) => b.occurredAt.localeCompare(a.occurredAt))
+    .map((row) => ({
+      name: row.name,
+      section: row.section,
+      title: row.title,
+      status: row.status,
+      actionTaken: row.actionTaken,
+      occurredAt: row.occurredAt,
+      authorName: row.authorName,
+    }));
 }
 
 export async function getTechnicianSectionsRecord(
@@ -131,6 +191,8 @@ export async function getTechnicianSectionsRecord(
           .map((event) => event.createdAt)
           .reduce((latest, value) => (value.localeCompare(latest) > 0 ? value : latest));
 
+  const equipment = deriveEquipmentLocations(view.latest);
+
   return {
     stations,
     incidents: incidents.map((event) => ({
@@ -158,6 +220,7 @@ export async function getTechnicianSectionsRecord(
           authorName: noOb.authorName,
         }
       : null,
+    equipment,
     counts: {
       broadcastVerified: view.broadcast.filter((row) =>
         row.observation?.kind === "broadcast"
@@ -168,6 +231,7 @@ export async function getTechnicianSectionsRecord(
       incidents: incidents.length,
       outsideBroadcasts: outsideBroadcasts.length,
       noOb: noOb ? 1 : 0,
+      equipment: equipment.length,
     },
     missingStations: view.completeness.broadcastMissing,
     outsideBroadcastCompleteness: view.completeness.outsideBroadcast,
@@ -189,53 +253,10 @@ export async function getTechnicianEquipmentView(
     authorName: row.observation?.authorName ?? null,
   }));
 
-  const byLocation = new Map<
-    string,
-    TechnicianEquipmentView["locations"][number] & { createdAt: string }
-  >();
-
-  for (const event of view.latest) {
-    if (event.kind !== "incident" && event.kind !== "outside_broadcast") continue;
-
-    const name = event.location.trim();
-
-    if (!name) continue;
-
-    const key = name.toLowerCase();
-    const existing = byLocation.get(key);
-
-    if (
-      existing &&
-      (existing.occurredAt.localeCompare(event.occurredAt) > 0 ||
-        (existing.occurredAt === event.occurredAt &&
-          existing.createdAt.localeCompare(event.createdAt) > 0))
-    ) {
-      continue;
-    }
-
-    byLocation.set(key, {
-      name,
-      section: event.kind === "incident" ? "Fault / activity" : "Outside broadcast",
-      title: event.title,
-      status: event.kind === "incident" ? event.status : event.runningStatus,
-      actionTaken: event.kind === "incident" ? event.actionTaken : event.technicalIssues,
-      occurredAt: event.occurredAt,
-      authorName: event.authorName,
-      createdAt: event.createdAt,
-    });
-  }
-
-  const locations = [...byLocation.values()]
-    .map((row) => ({
-      name: row.name,
-      section: row.section,
-      title: row.title,
-      status: row.status,
-      actionTaken: row.actionTaken,
-      occurredAt: row.occurredAt,
-      authorName: row.authorName,
-    }))
-    .sort((a, b) => b.occurredAt.localeCompare(a.occurredAt));
+  const locations = deriveEquipmentLocations(view.latest);
+  const outsideBroadcasts = view.latest.filter(
+    (event) => event.kind === "outside_broadcast",
+  ).length;
 
   return {
     stations,
@@ -244,6 +265,7 @@ export async function getTechnicianEquipmentView(
       verifiedStations: stations.filter((station) => isVerified(station.status)).length,
       totalStations: stations.length,
       locations: locations.length,
+      outsideBroadcasts,
     },
   };
 }

@@ -1,5 +1,6 @@
 import "server-only";
 import { NextRequest, NextResponse } from "next/server";
+import { isSameOrigin } from "@/lib/http/same-origin";
 import { getCurrentUser } from "@/lib/auth/session";
 import { getAdminAuth } from "@/lib/firebase/admin";
 import { PasswordReauthenticationError, reauthenticatePassword } from "@/lib/auth/password-reauthentication";
@@ -25,8 +26,7 @@ export async function POST(request: NextRequest, context: Context) {
     if (actor.role !== "technician" || actor.mustChangePassword === true) {
       return failure("Only eligible technicians can confirm their own handover.", 403);
     }
-    const expectedOrigin = process.env.APP_ORIGIN ?? request.nextUrl.origin;
-    if (request.headers.get("origin") !== expectedOrigin) return failure("Invalid request origin.", 403);
+    if (!isSameOrigin(request)) return failure("Invalid request origin.", 403);
     await requireTechnicianWriteAuthority({ uid: actor.uid, role: actor.role });
     const { shiftId } = await context.params;
     createHandoverDocumentId(shiftId);
