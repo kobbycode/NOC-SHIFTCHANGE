@@ -273,3 +273,19 @@ body {
 * {
   box-sizing: border-box;
 }
+
+/* Squared-edge interface ---------------------------------------------------
+   The console is deliberately drawn on rectangles: no control or surface
+   keeps a rounded corner. Matching Tailwind's radius utilities by attribute
+   covers plain, responsive and arbitrary values (rounded-lg,
+   sm:rounded-t-xl, rounded-[10px] …) in one place, so new components
+   inherit the rule instead of each one having to remember it. */
+[class*="rounded"],
+button,
+input,
+select,
+textarea,
+summary,
+fieldset {
+  border-radius: 0 !important;
+}

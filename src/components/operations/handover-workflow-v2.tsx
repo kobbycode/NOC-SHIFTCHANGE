@@ -806,10 +806,31 @@ export function EqualHandoverWorkflowV2({ uid, initialState, atomicAcceptanceEna
           </li>;
         })}</ul>
         <p className="rounded-xl bg-[var(--elevated)] px-3 py-2">Outside broadcasts: <strong>{content.operations.completeness.outsideBroadcast.replaceAll("_", " ")}</strong></p>
-        <details className="rounded-xl border border-[var(--border)] px-3 py-2"><summary className="cursor-pointer text-sm font-semibold">Event log ({content.operations.events.length})</summary>
-          <ul className="mt-2 space-y-1.5 text-xs text-[var(--muted)]">{content.operations.events.some(event => event.kind === "outside_broadcast" || event.kind === "no_ob") ? null : <li>No OB recorded.</li>}{content.operations.events.map(event => <li key={event.id}>{accra(event.occurredAt)} · {event.kind === "incident" ? `${event.title} (${event.severity})` : event.kind === "broadcast" ? `${event.stationName} ${event.status}` : event.kind === "outside_broadcast" ? `OB Name: ${event.title}${event.eventName ? ` · OB Event Name: ${event.eventName}` : ""}` : "No outside broadcast declared"}</li>)}</ul>
-        </details>
         <p className="text-xs italic text-[var(--muted)]">A missing fault record is not proof that no faults occurred.</p>
+      </div>
+
+      <div className={`${panel} overflow-hidden text-sm`}>
+        <details className="group">
+          <summary className="flex cursor-pointer list-none flex-wrap items-center gap-3 px-5 py-4 [&::-webkit-details-marker]:hidden">
+            <span aria-hidden className="size-2.5 rounded-full bg-indigo-500" />
+            <h3 className="text-base font-semibold">Event log</h3>
+            <span className="rounded-full bg-[var(--elevated)] px-2.5 py-0.5 text-xs font-semibold text-[var(--muted)]">{content.operations.events.length}</span>
+            <span aria-hidden className="ml-auto text-xs text-[var(--muted)] transition-transform group-open:rotate-180">▼</span>
+          </summary>
+          <ul className="divide-y divide-[var(--border)] border-t border-[var(--border)]">
+            {content.operations.events.some(event => event.kind === "outside_broadcast" || event.kind === "no_ob") ? null : <li className="px-5 py-3 text-[var(--muted)]">No OB recorded.</li>}
+            {content.operations.events.map(event => {
+              const label = event.kind === "incident" ? "fault" : event.kind === "broadcast" ? "broadcast" : event.kind === "outside_broadcast" ? "OB" : "no OB";
+              const tone = event.kind === "incident" ? severityTone(event.severity) : event.kind === "broadcast" ? observationTone(event.status) : event.kind === "outside_broadcast" ? "bg-sky-100 text-sky-900 dark:bg-sky-950 dark:text-sky-300" : "bg-[var(--elevated)] text-[var(--muted)]";
+              const detail = event.kind === "incident" ? `${event.title} (${event.severity})` : event.kind === "broadcast" ? `${event.stationName} ${event.status}` : event.kind === "outside_broadcast" ? `OB Name: ${event.title}${event.eventName ? ` · OB Event Name: ${event.eventName}` : ""}` : "No outside broadcast declared";
+              return <li key={event.id} className="flex flex-wrap items-center gap-2 px-5 py-2.5">
+                <time className="font-mono text-[11px] text-[var(--muted)]">{accra(event.occurredAt)}</time>
+                <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${tone}`}>{label}</span>
+                <span>{detail}</span>
+              </li>;
+            })}
+          </ul>
+        </details>
       </div>
 
       <div className={`${panel} space-y-4 p-5 text-sm`}>
