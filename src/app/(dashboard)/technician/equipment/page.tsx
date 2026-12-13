@@ -5,6 +5,9 @@ import { RecordPageNotice } from "@/components/dashboards/record-page-notice";
 import { getCurrentUser } from "@/lib/auth/session";
 
 import { formatDateTime, humanize } from "@/lib/format";
+
+import { EquipmentAddForm } from "@/components/equipment/equipment-add-form";
+
 import { StationLogo } from "@/components/stations/station-logo";
 
 import { AssignmentOperationError } from "@/lib/operations/assignment-transaction";
@@ -114,11 +117,15 @@ export default async function TechnicianEquipmentPage() {
     );
   }
 
+  const openFaults = view.locations.filter(
+    (location) => location.category === "fault" && location.status !== "resolved",
+  ).length;
+
   const stats = [
     ["Stations monitored", view.counts.totalStations],
     ["Verified this shift", `${view.counts.verifiedStations}/${view.counts.totalStations}`],
-    ["Locations in use", view.counts.locations],
-    ["Outside broadcasts", view.counts.outsideBroadcasts],
+    ["Equipment listed", view.counts.locations],
+    ["Open faults", openFaults],
   ] as const;
 
   return (
@@ -127,8 +134,8 @@ export default async function TechnicianEquipmentPage() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Equipment</h1>
           <p className="mt-1 text-sm text-[var(--muted)]">
-            Broadcast stations and the equipment or locations captured against
-            faults and outside broadcasts in your current shift.
+            Broadcast stations and the faulty equipment or locations recorded in
+            your current shift.
           </p>
         </div>
 
@@ -151,6 +158,8 @@ export default async function TechnicianEquipmentPage() {
           </div>
         ))}
       </div>
+
+      <EquipmentAddForm shiftId={current.id} />
 
       <section
         aria-labelledby="equipment-stations-title"
@@ -197,36 +206,22 @@ export default async function TechnicianEquipmentPage() {
         aria-labelledby="equipment-locations-title"
         className="space-y-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5"
       >
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h2 id="equipment-locations-title" className="text-lg font-semibold">
-              Equipment &amp; locations
-            </h2>
-            <p className="mt-1 text-sm text-[var(--muted)]">
-              Each location recorded against a fault or outside broadcast, at
-              its latest update.
-            </p>
-          </div>
-
-          <p
-            className={`rounded-full px-3 py-1 text-xs font-medium ${
-              view.counts.outsideBroadcasts === 0
-                ? "bg-[var(--elevated)] text-[var(--muted)]"
-                : "bg-green-100 text-green-700 dark:bg-green-950 dark:text-green-300"
-            }`}
-          >
-            {view.counts.outsideBroadcasts === 0
-              ? "No OB recorded."
-              : `${view.counts.outsideBroadcasts} OB recorded`}
+        <div>
+          <h2 id="equipment-locations-title" className="text-lg font-semibold">
+            Equipment &amp; locations
+          </h2>
+          <p className="mt-1 text-sm text-[var(--muted)]">
+            Equipment or locations recorded in this shift, at their latest
+            update.
           </p>
         </div>
 
         {view.locations.length === 0 ? (
           <div className="rounded-xl border border-dashed border-[var(--border)] p-6 text-sm text-[var(--muted)]">
-            <p>No equipment or location records this shift yet.</p>
+            <p>No equipment recorded this shift yet.</p>
             <p className="mt-1">
-              Faults and outside broadcasts add their station or equipment
-              location here.
+              Use Add Equipment to list new or faulty equipment, or record a
+              fault in Shift Operations.
             </p>
           </div>
         ) : (
@@ -245,25 +240,24 @@ export default async function TechnicianEquipmentPage() {
 
                 <div className="mt-3">
                   <p className="text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">
-                    {location.section === "Outside broadcast"
-                      ? "OB Name"
-                      : "Fault / activity"}
+                    {location.category === "fault"
+                      ? "Fault reported"
+                      : "New equipment"}
                   </p>
                   <p className="text-sm font-medium">{location.title}</p>
-                  {location.section === "Outside broadcast" && location.eventName && (
-                    <p className="mt-1 text-xs text-[var(--muted)]">
-                      OB Event Name: {location.eventName}
-                    </p>
-                  )}
                 </div>
 
                 <div className="mt-2">
                   <span
-                    className={`rounded-full px-2.5 py-1 text-xs font-medium ${recordTone(
-                      location.status,
-                    )}`}
+                    className={`rounded-full px-2.5 py-1 text-xs font-medium ${
+                      location.category === "fault"
+                        ? recordTone(location.status)
+                        : "bg-green-100 text-green-700 dark:bg-green-950 dark:text-green-300"
+                    }`}
                   >
-                    {humanize(location.status)}
+                    {location.category === "fault"
+                      ? humanize(location.status)
+                      : "In service"}
                   </span>
                 </div>
 
@@ -282,8 +276,8 @@ export default async function TechnicianEquipmentPage() {
 
         <p className="text-xs text-[var(--muted)]">
           Equipment inventory is not tracked separately. This view lists the
-          configured stations and the station or equipment locations captured in
-          this shift&apos;s fault and outside-broadcast records.
+          configured stations and the equipment locations captured in this
+          shift&apos;s fault and activity records.
         </p>
       </section>
     </div>

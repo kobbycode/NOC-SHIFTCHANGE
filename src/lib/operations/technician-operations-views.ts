@@ -21,8 +21,8 @@ export interface StationRecordRow {
 export interface EquipmentLocationRow {
   name: string;
   section: "Fault / activity" | "Outside broadcast";
+  category: "fault" | "technical_activity";
   title: string;
-  eventName: string;
   status: string;
   actionTaken: string;
   occurredAt: string;
@@ -113,7 +113,7 @@ function deriveEquipmentLocations(
   >();
 
   for (const event of events) {
-    if (event.kind !== "incident" && event.kind !== "outside_broadcast") continue;
+    if (event.kind !== "incident") continue;
 
     const name = event.location.trim();
 
@@ -133,11 +133,11 @@ function deriveEquipmentLocations(
 
     byLocation.set(key, {
       name,
-      section: event.kind === "incident" ? "Fault / activity" : "Outside broadcast",
+      section: "Fault / activity",
+      category: event.category,
       title: event.title,
-      eventName: event.kind === "outside_broadcast" ? event.eventName ?? "" : "",
-      status: event.kind === "incident" ? event.status : event.runningStatus,
-      actionTaken: event.kind === "incident" ? event.actionTaken : event.technicalIssues,
+      status: event.status,
+      actionTaken: event.actionTaken,
       occurredAt: event.occurredAt,
       authorName: event.authorName,
       createdAt: event.createdAt,
@@ -148,9 +148,9 @@ function deriveEquipmentLocations(
     .sort((a, b) => b.occurredAt.localeCompare(a.occurredAt))
     .map((row) => ({
       name: row.name,
-      section: row.section,
+      section: "Fault / activity",
+      category: row.category,
       title: row.title,
-      eventName: row.eventName,
       status: row.status,
       actionTaken: row.actionTaken,
       occurredAt: row.occurredAt,

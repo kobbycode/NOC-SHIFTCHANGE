@@ -281,16 +281,9 @@ export default async function TechnicianSectionsPage() {
                     </td>
                     <td className="px-3 py-3">
                       <p className="text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">
-                        {item.section === "Outside broadcast"
-                          ? "OB Name"
-                          : "Fault / activity"}
+                        {item.category === "fault" ? "Fault reported" : "New equipment"}
                       </p>
                       <p className="font-medium">{item.title}</p>
-                      {item.section === "Outside broadcast" && item.eventName && (
-                        <p className="mt-1 text-xs text-[var(--muted)]">
-                          OB Event Name: {item.eventName}
-                        </p>
-                      )}
                       {item.actionTaken && (
                         <p className="mt-1 text-xs text-[var(--muted)]">
                           {item.actionTaken}
@@ -299,11 +292,13 @@ export default async function TechnicianSectionsPage() {
                     </td>
                     <td className="px-3 py-3">
                       <span
-                        className={`rounded-full px-2.5 py-1 text-xs font-medium ${recordTone(
-                          item.status,
-                        )}`}
+                        className={`rounded-full px-2.5 py-1 text-xs font-medium ${
+                          item.category === "fault"
+                            ? recordTone(item.status)
+                            : "bg-green-100 text-green-700 dark:bg-green-950 dark:text-green-300"
+                        }`}
                       >
-                        {humanize(item.status)}
+                        {item.category === "fault" ? humanize(item.status) : "In service"}
                       </span>
                     </td>
                     <td className="px-3 py-3 text-[var(--muted)]">
