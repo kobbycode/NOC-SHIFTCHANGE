@@ -2,11 +2,15 @@
 
 import type { HandoverReportView } from "@/types/handover-report";
 import { StationLogo } from "@/components/stations/station-logo";
+import { formatDateTime } from "@/lib/format";
 
+// Report times are shown the same way as the rest of the console: an absolute
+// Accra date and time instead of a raw ISO timestamp. An unparseable value is
+// still surfaced rather than hidden.
 const show = (value: string | null | undefined) => {
   if (!value) return "Not recorded";
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? value : date.toISOString();
+  return Number.isNaN(date.getTime()) ? value : formatDateTime(value);
 };
 
 const label = (value: string) => value.replaceAll("_", " ");
@@ -33,8 +37,8 @@ export function HandoverReport({ report }: { report: HandoverReportView }) {
               ? "Frozen report evidence"
               : "Live preview — not authenticated report evidence"}
           </p>
-          <p className="text-xs text-[var(--muted)]">
-            {label(staff.shiftType)} shift
+          <p className="mt-1 text-xs text-[var(--muted)]">
+            All times shown in Africa/Accra (GMT)
           </p>
         </div>
         <button
@@ -48,7 +52,7 @@ export function HandoverReport({ report }: { report: HandoverReportView }) {
 
       <section>
         <h2 className="mb-3 text-lg font-semibold">A. Staff information</h2>
-        <dl className="grid gap-3 text-sm sm:grid-cols-2">
+        <dl className="grid gap-4 text-sm sm:grid-cols-2 [&_dt]:mb-1">
           <div>
             <dt className="text-[var(--muted)]">Scheduled shift</dt>
             <dd>{show(staff.scheduledStart)} – {show(staff.scheduledEnd)}</dd>
@@ -210,7 +214,7 @@ export function HandoverReport({ report }: { report: HandoverReportView }) {
                 Reported {show(record.occurredAt)} by {record.originalReporterName}
               </p>
               <p>Related task: {record.linkedTaskId ? "Linked" : "None"}</p>
-              <ol className="space-y-1">
+              <ol className="mt-2 space-y-1 border-t border-[var(--border)] pt-2 text-xs text-[var(--muted)]">
                 {operations.events
                   .filter(event => event.recordId === record.recordId)
                   .sort((a, b) => a.revision - b.revision)
@@ -242,15 +246,17 @@ export function HandoverReport({ report }: { report: HandoverReportView }) {
           .map(record => (
             <div
               key={record.recordId}
-              className="mb-3 rounded-lg border p-4 text-sm"
+              className="mb-3 space-y-2 rounded-lg border p-4 text-sm"
             >
-              <p className="break-all">
-                Revision {record.revision}
-              </p>
-              <p>
-                Reported by {record.authorName} ·
-                {" "}{show(record.createdAt)}
-              </p>
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <p className="text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">
+                  Revision {record.revision}
+                </p>
+                <p className="text-xs text-[var(--muted)]">
+                  {show(record.createdAt)}
+                </p>
+              </div>
+              <p>Reported by {record.authorName}</p>
               {record.kind === "outside_broadcast" ? (
                 <>
                   <h3 className="font-semibold">OB Name: {record.title}</h3>
@@ -260,7 +266,7 @@ export function HandoverReport({ report }: { report: HandoverReportView }) {
                   <p>Running status: {label(record.runningStatus)}</p>
                   <p>Technical issues: {record.technicalIssues || "None recorded"}</p>
                   <p>Remarks: {record.remarks || "None"}</p>
-                  <ol>
+                  <ol className="mt-2 space-y-1 border-t border-[var(--border)] pt-2 text-xs text-[var(--muted)]">
                     {operations.events
                       .filter(event => event.recordId === record.recordId)
                       .sort((a, b) => a.revision - b.revision)
@@ -290,7 +296,7 @@ export function HandoverReport({ report }: { report: HandoverReportView }) {
         {content.pendingTasks.length === 0 &&
           <p className="text-sm">No unfinished tasks linked to this shift.</p>}
         {content.pendingTasks.map(task => (
-          <div className="mb-3 rounded-lg border p-4 text-sm" key={task.id}>
+          <div className="mb-3 space-y-2 rounded-lg border p-4 text-sm" key={task.id}>
             <h3 className="font-semibold">
               {task.title} · {label(task.priority)} · {label(task.status)}
             </h3>
@@ -299,7 +305,7 @@ export function HandoverReport({ report }: { report: HandoverReportView }) {
               {task.carryForwardEligible ? "Yes" : "No"}
             </p>
             {task.reason && <p>Reason: {task.reason}</p>}
-            <ul>
+            <ul className="mt-2 space-y-1 border-t border-[var(--border)] pt-2 text-xs text-[var(--muted)]">
               {task.assignments.map(assignment => (
                 <li key={assignment.id}>
                   {staffName(assignment.technicianUid)} · {assignment.responsibility} · {assignment.acceptance}
