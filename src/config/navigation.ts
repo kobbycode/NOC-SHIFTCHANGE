@@ -22,6 +22,7 @@ import {
   Inbox,
   FileSearch,
   UserPlus,
+  MessagesSquare,
 } from "lucide-react";
 
 export interface NavigationItem {
@@ -40,6 +41,12 @@ export const ADMIN_NAVIGATION: NavigationItem[] = [
     label: "Dashboard",
     href: "/admin",
     icon: LayoutDashboard,
+    implemented: true,
+  },
+  {
+    label: "Central Chat",
+    href: "/chat",
+    icon: MessagesSquare,
     implemented: true,
   },
   {
@@ -87,6 +94,12 @@ export const SUPERVISOR_NAVIGATION: NavigationItem[] = [
     label: "Dashboard",
     href: "/supervisor",
     icon: LayoutDashboard,
+    implemented: true,
+  },
+  {
+    label: "Central Chat",
+    href: "/chat",
+    icon: MessagesSquare,
     implemented: true,
   },
   {
@@ -144,6 +157,12 @@ export const TECHNICIAN_NAVIGATION: NavigationItem[] = [
     label: "Dashboard",
     href: "/technician",
     icon: LayoutDashboard,
+    implemented: true,
+  },
+  {
+    label: "Central Chat",
+    href: "/chat",
+    icon: MessagesSquare,
     implemented: true,
   },
   {
