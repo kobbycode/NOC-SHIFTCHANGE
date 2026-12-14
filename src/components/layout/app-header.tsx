@@ -6,6 +6,7 @@ import {
   Lock,
   LogOut,
   Menu,
+  MessagesSquare,
   Plus,
   UserRound,
   X,
@@ -338,6 +339,28 @@ export function AppHeader({
       </div>
 
       <div className="flex shrink-0 items-center gap-1">
+        <Link
+          href="/chat"
+          aria-label="Central Chat"
+          title="Central Chat"
+          aria-current={pathname === "/chat" ? "page" : undefined}
+          className={`
+            grid size-8 place-items-center rounded-lg
+            pointer-coarse:size-11
+            transition-[background-color,color] duration-[160ms] ease-atelier
+            focus-visible:outline-none focus-visible:ring-2
+            focus-visible:ring-[var(--accent)] focus-visible:ring-offset-2
+            motion-reduce:transition-none
+            ${
+              pathname === "/chat"
+                ? "bg-[var(--elevated)] text-[var(--foreground)]"
+                : "text-[var(--muted)] hover:bg-[var(--elevated)]"
+            }
+          `}
+        >
+          <MessagesSquare size={16} strokeWidth={1.75} aria-hidden="true" />
+        </Link>
+
         <ThemeToggle />
 
         {role === "technician" && <NotificationBell />}
