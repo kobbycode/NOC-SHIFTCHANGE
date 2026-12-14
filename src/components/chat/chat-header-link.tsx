@@ -4,74 +4,13 @@ import Link from "next/link";
 
 import { usePathname } from "next/navigation";
 
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
-
 import { MessagesSquare } from "lucide-react";
 
-import { CHAT_READ_EVENT } from "@/lib/chat/read-events";
-
-/** Slow poll: the badge is a prompt, not a live feed. */
-const UNREAD_POLL_MS = 20000;
+import { useChatUnread } from "./chat-unread-context";
 
 export function ChatHeaderLink() {
   const pathname = usePathname();
-  const [unread, setUnread] = useState(0);
-  const busy = useRef(false);
-
-  const load = useCallback(async () => {
-    if (busy.current) return;
-
-    busy.current = true;
-
-    try {
-      const response = await fetch("/api/chat/unread", {
-        cache: "no-store",
-      });
-
-      if (!response.ok) return;
-
-      const data = (await response.json()) as { unread?: number };
-
-      setUnread(typeof data.unread === "number" ? data.unread : 0);
-    } catch {
-      // The badge is supplementary: keep the last known count and try again
-      // on the next poll rather than showing an error in the header.
-    } finally {
-      busy.current = false;
-    }
-  }, []);
-
-  useEffect(() => {
-    // The badge is an external system (the server's unread count); fetch it on
-    // mount and let the subscription below keep it current.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    void load();
-
-    const timer = window.setInterval(() => {
-      void load();
-    }, UNREAD_POLL_MS);
-
-    const onFocus = () => {
-      void load();
-    };
-
-    // The chat panel clears the badge the moment it records a read marker.
-    const onRead = () => setUnread(0);
-
-    window.addEventListener("focus", onFocus);
-    window.addEventListener(CHAT_READ_EVENT, onRead);
-
-    return () => {
-      window.clearInterval(timer);
-      window.removeEventListener("focus", onFocus);
-      window.removeEventListener(CHAT_READ_EVENT, onRead);
-    };
-  }, [load]);
+  const { unread } = useChatUnread();
 
   // While the conversation is open its own polling marks every message read,
   // so a badge would only show a count for messages already on screen.

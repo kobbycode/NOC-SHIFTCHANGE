@@ -26,6 +26,8 @@ import {
 
 import { SignOutDialog } from "./sign-out-dialog";
 
+import { ChatUnreadProvider } from "@/components/chat/chat-unread-context";
+
 interface DashboardShellProps {
   role: UserRole;
   fullName: string;
@@ -103,43 +105,45 @@ export function DashboardShell({
   }, [pathname]);
 
   return (
-    <div
-      className="
-        min-h-screen overflow-x-clip bg-[var(--background)]
-        text-[var(--foreground)]
-        dark:bg-[var(--midnight)]
-        dark:text-[var(--foreground)]
-      "
-    >
-      <AppSidebar
-        role={role}
-        open={sidebarOpen}
-        onClose={() => setSidebarOpen(false)}
-        onRequestSignOut={requestSignOut}
-      />
-
-      <div className="min-h-screen overflow-x-clip lg:pl-72 print:pl-0">
-        <AppHeader
+    <ChatUnreadProvider>
+      <div
+        className="
+          min-h-screen overflow-x-clip bg-[var(--background)]
+          text-[var(--foreground)]
+          dark:bg-[var(--midnight)]
+          dark:text-[var(--foreground)]
+        "
+      >
+        <AppSidebar
           role={role}
-          fullName={fullName}
-          sidebarOpen={sidebarOpen}
-          onMenuClick={() => setSidebarOpen(true)}
+          open={sidebarOpen}
+          onClose={() => setSidebarOpen(false)}
           onRequestSignOut={requestSignOut}
         />
 
-        <main
-          className="
-            mx-auto w-full max-w-7xl
-            p-4 sm:p-6 lg:p-8
-          "
-        >
-          <div ref={pageContentRef} data-page-content>
-            {children}
-          </div>
-        </main>
-      </div>
+        <div className="min-h-screen overflow-x-clip lg:pl-72 print:pl-0">
+          <AppHeader
+            role={role}
+            fullName={fullName}
+            sidebarOpen={sidebarOpen}
+            onMenuClick={() => setSidebarOpen(true)}
+            onRequestSignOut={requestSignOut}
+          />
 
-      <SignOutDialog dialogRef={signOutDialog} onSignedOut={() => setSidebarOpen(false)} />
-    </div>
+          <main
+            className="
+              mx-auto w-full max-w-7xl
+              p-4 sm:p-6 lg:p-8
+            "
+          >
+            <div ref={pageContentRef} data-page-content>
+              {children}
+            </div>
+          </main>
+        </div>
+
+        <SignOutDialog dialogRef={signOutDialog} onSignedOut={() => setSidebarOpen(false)} />
+      </div>
+    </ChatUnreadProvider>
   );
 }

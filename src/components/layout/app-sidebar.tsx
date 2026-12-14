@@ -27,6 +27,10 @@ import {
   ROLE_NAVIGATION,
 } from "@/config/navigation";
 
+import {
+  useChatUnread,
+} from "@/components/chat/chat-unread-context";
+
 interface AppSidebarProps {
   role: UserRole;
   open: boolean;
@@ -125,6 +129,7 @@ export function AppSidebar({
   );
 
   const navigation = ROLE_NAVIGATION[role];
+  const { unread: chatUnread } = useChatUnread();
 
   const roleTitle = {
     admin: "Administrator",
@@ -279,6 +284,8 @@ export function AppSidebar({
             }
 
             const isActive = matchedItem?.href === item.href;
+            const isChat = item.href === "/chat";
+            const showChatBadge = isChat && !isActive && chatUnread > 0;
 
             return (
               <Link
@@ -286,6 +293,11 @@ export function AppSidebar({
                 href={item.href}
                 onClick={onClose}
                 aria-current={isActive ? "page" : undefined}
+                aria-label={
+                  showChatBadge
+                    ? `${item.label}, ${chatUnread} unread`
+                    : undefined
+                }
                 className={`
                   relative flex items-center gap-3
                   rounded-xl px-4 py-3
@@ -327,7 +339,16 @@ export function AppSidebar({
                   "
                 />
 
-                {item.label}
+                <span className="flex-1">{item.label}</span>
+
+                {showChatBadge && (
+                  <span
+                    aria-hidden="true"
+                    className="flex h-5 min-w-5 shrink-0 items-center justify-center bg-[var(--accent)] px-1 text-[10px] font-semibold leading-none text-[var(--accent-foreground)]"
+                  >
+                    {chatUnread > 99 ? "99+" : chatUnread}
+                  </span>
+                )}
               </Link>
             );
           })}
