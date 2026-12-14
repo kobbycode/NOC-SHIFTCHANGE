@@ -29,6 +29,8 @@ import {
 
 import { formatDateTime } from "@/lib/format";
 
+import { CHAT_READ_EVENT } from "@/lib/chat/read-events";
+
 import {
   CHAT_MESSAGE_MAX_LENGTH,
   chatRoleLabel,
@@ -74,6 +76,40 @@ export function ChatRoom({
   const listRef = useRef<HTMLDivElement>(null);
   const busy = useRef(false);
   const stickToBottom = useRef(true);
+  const markedRef = useRef<string | null>(null);
+
+  // Record that this person has seen the newest message on screen. The marker
+  // is what the header badge counts against, so it is written as soon as the
+  // conversation is displayed rather than when the page is left.
+  const markRead = useCallback(async (current: ChatMessage[]) => {
+    const latest = current[current.length - 1];
+
+    if (!latest?.createdAt || markedRef.current === latest.id) return;
+
+    markedRef.current = latest.id;
+
+    try {
+      const response = await fetch("/api/chat/read", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ through: latest.createdAt }),
+      });
+
+      if (!response.ok) {
+        markedRef.current = null;
+        return;
+      }
+
+      window.dispatchEvent(new Event(CHAT_READ_EVENT));
+    } catch {
+      // Retry with the next poll rather than blocking the conversation.
+      markedRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    void markRead(initialMessages);
+  }, [initialMessages, markRead]);
 
   const refresh = useCallback(async () => {
     // Polling must never stack requests: skip a tick while one is in flight.
@@ -98,6 +134,7 @@ export function ChatRoom({
 
       setMessages(data.messages);
       setSyncError(null);
+      void markRead(data.messages);
     } catch (caught) {
       setSyncError(
         caught instanceof Error
@@ -107,7 +144,7 @@ export function ChatRoom({
     } finally {
       busy.current = false;
     }
-  }, []);
+  }, [markRead]);
 
   useEffect(() => {
     const timer = window.setInterval(() => {

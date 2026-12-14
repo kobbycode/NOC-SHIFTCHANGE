@@ -25,6 +25,7 @@ import {
  */
 
 const COLLECTION = "chat_messages";
+const READS_COLLECTION = "chat_reads";
 
 export class ChatMessageError extends Error {
   readonly status: number;
@@ -112,4 +113,81 @@ export async function postChatMessage(
   const saved = await reference.get();
 
   return toMessage(reference.id, saved.data() ?? {});
+}
+
+/**
+ * How many recent messages the user has not seen yet.
+ *
+ * Each person has a read marker (`chat_reads/{uid}.lastReadAt`) rather than a
+ * per-message read flag, so the check stays cheap: count messages newer than
+ * their marker and ignore messages they wrote themselves. The latest page is
+ * the ceiling, which is why the badge caps at "99+".
+ */
+export async function unreadChatCount(uid: string): Promise<number> {
+  const db = getAdminFirestore();
+
+  const markerSnapshot = await db
+    .collection(READS_COLLECTION)
+    .doc(uid)
+    .get();
+
+  const marker = markerSnapshot.data()?.lastReadAt;
+
+  const messages = db.collection(COLLECTION);
+
+  const snapshot =
+    marker instanceof Timestamp
+      ? await messages
+          .where("createdAt", ">", marker)
+          .orderBy("createdAt", "desc")
+          .limit(CHAT_MESSAGE_PAGE_SIZE)
+          .get()
+      : await messages
+          .orderBy("createdAt", "desc")
+          .limit(CHAT_MESSAGE_PAGE_SIZE)
+          .get();
+
+  return snapshot.docs.filter(
+    (doc) => doc.data().authorUid !== uid,
+  ).length;
+}
+
+/**
+ * Move the user's read marker forward to the newest message they have seen.
+ *
+ * The marker only ever moves forward: a late request carrying an older
+ * timestamp (for example from a tab that was asleep) cannot re-open messages
+ * the person already read. A missing or invalid timestamp means "read up to
+ * now", and a future timestamp is clamped to now.
+ */
+export async function markChatRead(
+  uid: string,
+  through: unknown,
+): Promise<void> {
+  const parsed = typeof through === "string" ? Date.parse(through) : Number.NaN;
+
+  const cutoff = new Date(
+    Number.isFinite(parsed) ? Math.min(parsed, Date.now()) : Date.now(),
+  );
+
+  const db = getAdminFirestore();
+  const reference = db.collection(READS_COLLECTION).doc(uid);
+
+  await db.runTransaction(async (transaction) => {
+    const snapshot = await transaction.get(reference);
+    const current = snapshot.data()?.lastReadAt;
+
+    if (current instanceof Timestamp && current.toMillis() >= cutoff.getTime()) {
+      return;
+    }
+
+    transaction.set(
+      reference,
+      {
+        lastReadAt: Timestamp.fromDate(cutoff),
+        updatedAt: FieldValue.serverTimestamp(),
+      },
+      { merge: true },
+    );
+  });
 }
