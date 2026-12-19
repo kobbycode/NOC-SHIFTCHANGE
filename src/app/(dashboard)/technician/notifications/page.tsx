@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notificationsEnabled } from "@/lib/notifications/notification-outbox";
+import { NotificationUnavailable } from "@/components/notifications/notification-unavailable";
 import { NotificationInboxClient } from "@/components/notifications/notification-inbox-client";
 
 export const metadata: Metadata = { title: "ShiftChange" };
@@ -13,16 +14,6 @@ export default function TechnicianNotificationsPage() {
   // real push registration is reserved for a live project (server APIs enforce
   // the same server-side gate, so this page never shows data when disabled).
   const active = notificationsEnabled();
-  if (!active) {
-    return (
-      <section className="mx-auto max-w-2xl rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6">
-        <h1 className="text-lg font-semibold text-[var(--foreground)]">Notifications</h1>
-        <p className="mt-2 text-sm text-[var(--muted)]">
-          Notifications are not available in this environment. They activate in a real project once push delivery
-          is enabled. Your handovers and tasks are unaffected.
-        </p>
-      </section>
-    );
-  }
+  if (!active) return <NotificationUnavailable />;
   return <NotificationInboxClient />;
 }
