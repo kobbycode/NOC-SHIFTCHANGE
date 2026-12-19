@@ -4,6 +4,7 @@ import {
   useEffect,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 
 import { usePathname } from "next/navigation";
@@ -28,6 +29,40 @@ import { SignOutDialog } from "./sign-out-dialog";
 
 import { ChatUnreadProvider } from "@/components/chat/chat-unread-context";
 
+const sidebarStorageKey = "shiftchange.sidebar.collapsed";
+const sidebarChangeEvent = "shiftchange-sidebar-change";
+let sidebarFallback = false;
+
+function subscribeSidebar(listener: () => void) {
+  window.addEventListener("storage", listener);
+  window.addEventListener(sidebarChangeEvent, listener);
+  return () => {
+    window.removeEventListener("storage", listener);
+    window.removeEventListener(sidebarChangeEvent, listener);
+  };
+}
+
+function sidebarSnapshot() {
+  try {
+    return window.localStorage.getItem(sidebarStorageKey) === "true";
+  } catch {
+    return sidebarFallback;
+  }
+}
+
+function toggleSidebar() {
+  const next = !sidebarSnapshot();
+  sidebarFallback = next;
+  try {
+    window.localStorage.setItem(sidebarStorageKey, String(next));
+  } catch {
+    // Keep the preference in memory when storage is unavailable.
+  }
+  window.dispatchEvent(new Event(sidebarChangeEvent));
+}
+
+function sidebarServerSnapshot() { return false; }
+
 interface DashboardShellProps {
   role: UserRole;
   fullName: string;
@@ -42,6 +77,7 @@ export function DashboardShell({
   const [sidebarOpen, setSidebarOpen] =
     useState(false);
 
+  const collapsed = useSyncExternalStore(subscribeSidebar, sidebarSnapshot, sidebarServerSnapshot);
   const pathname = usePathname();
   const pageContentRef = useRef<HTMLDivElement>(null);
   const signOutDialog = useRef<HTMLDialogElement>(null);
@@ -108,20 +144,24 @@ export function DashboardShell({
     <ChatUnreadProvider>
       <div
         className="
-          min-h-screen overflow-x-clip bg-[var(--background)]
+          dashboard-shell min-h-screen overflow-x-clip bg-[var(--background)]
           text-[var(--foreground)]
           dark:bg-[var(--midnight)]
           dark:text-[var(--foreground)]
         "
+        data-sidebar-collapsed={collapsed ? "true" : "false"}
       >
         <AppSidebar
           role={role}
+          fullName={fullName}
+          collapsed={collapsed}
+          onToggleCollapsed={toggleSidebar}
           open={sidebarOpen}
           onClose={() => setSidebarOpen(false)}
           onRequestSignOut={requestSignOut}
         />
 
-        <div className="min-h-screen overflow-x-clip lg:pl-72 print:pl-0">
+        <div className="dashboard-main min-h-screen overflow-x-clip print:pl-0">
           <AppHeader
             role={role}
             fullName={fullName}

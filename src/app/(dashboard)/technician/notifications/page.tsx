@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notificationsEnabled } from "@/lib/notifications/notification-outbox";
 import { NotificationInboxClient } from "@/components/notifications/notification-inbox-client";
 
-export const metadata: Metadata = { title: "Notifications · ShiftChange 2.0" };
+export const metadata: Metadata = { title: "ShiftChange" };
 export const dynamic = "force-dynamic";
 
 // TECH-HO-RECOVERY-09L — technician notification history surface. The inbox is a

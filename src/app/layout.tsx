@@ -16,7 +16,7 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-const title = "ShiftChange 2.0";
+const title = "ShiftChange";
 const description = "Technical Department Shift Management and Handover System";
 
 export const metadata: Metadata = {

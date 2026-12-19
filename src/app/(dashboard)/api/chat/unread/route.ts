@@ -5,6 +5,8 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth/session";
 
 import { unreadChatCount } from "@/lib/chat/chat-service";
+import { CHAT_CHANNELS } from "@/types/chat";
+import { unreadMentions } from "@/lib/chat/chat-features";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -34,10 +36,14 @@ export async function GET() {
   }
 
   try {
-    const unread = await unreadChatCount(actor.uid);
+    const [counts, mentions] = await Promise.all([
+      Promise.all(CHAT_CHANNELS.map(channel => unreadChatCount(actor.uid, channel))),
+      unreadMentions(actor.uid),
+    ]);
+    const unread = counts.reduce((sum, count) => sum + count, 0);
 
     return NextResponse.json(
-      { success: true, unread },
+      { success: true, unread, mentions },
       { status: 200, headers: { "Cache-Control": "no-store" } },
     );
   } catch (error) {

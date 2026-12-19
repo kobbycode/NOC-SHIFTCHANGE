@@ -12,7 +12,10 @@ import type { AppUser, UserRole } from "@/types/auth";
 import {
   CHAT_MESSAGE_MAX_LENGTH,
   CHAT_MESSAGE_PAGE_SIZE,
+  CHAT_REACTIONS,
+  type ChatChannel,
   type ChatMessage,
+  type ChatReaction,
 } from "@/types/chat";
 
 /**
@@ -26,6 +29,14 @@ import {
 
 const COLLECTION = "chat_messages";
 const READS_COLLECTION = "chat_reads";
+
+export function chatMessages(channel: ChatChannel = "central") {
+  return getAdminFirestore().collection(channel === "central" ? COLLECTION : "chat_messages_" + channel);
+}
+
+export function chatReads(channel: ChatChannel = "central") {
+  return getAdminFirestore().collection(channel === "central" ? READS_COLLECTION : "chat_reads_" + channel);
+}
 
 export class ChatMessageError extends Error {
   readonly status: number;
@@ -41,9 +52,10 @@ function toRole(value: unknown): UserRole {
   return value === "admin" || value === "supervisor" ? value : "technician";
 }
 
-function toMessage(
+export function toMessage(
   id: string,
   data: Record<string, unknown>,
+  viewerUid?: string,
 ): ChatMessage {
   const createdAt = data.createdAt;
 
@@ -56,6 +68,17 @@ function toMessage(
         : "Unknown",
     authorRole: toRole(data.authorRole),
     text: typeof data.text === "string" ? data.text : "",
+    ...(data.reply && typeof data.reply === "object" ? { reply: data.reply as ChatMessage["reply"] } : {}),
+    ...(data.attachment && typeof data.attachment === "object" ? { attachment: data.attachment as ChatMessage["attachment"] } : {}),
+    ...(Array.isArray(data.mentions) ? { mentions: data.mentions as ChatMessage["mentions"] } : {}),
+    pinned: data.pinned === true,
+    reactions: CHAT_REACTIONS.flatMap(emoji => {
+      const values = data.reactions && typeof data.reactions === "object"
+        ? (data.reactions as Record<string, unknown>)[emoji] : null;
+      return Array.isArray(values) && values.length
+        ? [{ emoji: emoji as ChatReaction, count: values.length, reacted: Boolean(viewerUid && values.includes(viewerUid)) }]
+        : [];
+    }),
     createdAt:
       createdAt instanceof Timestamp
         ? createdAt.toDate().toISOString()
@@ -66,17 +89,18 @@ function toMessage(
 /** Latest messages, oldest first, so the conversation reads top to bottom. */
 export async function listChatMessages(
   limit = CHAT_MESSAGE_PAGE_SIZE,
+  viewerUid?: string,
+  channel: ChatChannel = "central",
 ): Promise<ChatMessage[]> {
   const pageSize = Math.min(Math.max(limit, 1), 200);
 
-  const snapshot = await getAdminFirestore()
-    .collection(COLLECTION)
+  const snapshot = await chatMessages(channel)
     .orderBy("createdAt", "desc")
     .limit(pageSize)
     .get();
 
   return snapshot.docs
-    .map((doc) => toMessage(doc.id, doc.data()))
+    .map((doc) => toMessage(doc.id, doc.data(), viewerUid))
     .reverse();
 }
 
@@ -123,17 +147,15 @@ export async function postChatMessage(
  * their marker and ignore messages they wrote themselves. The latest page is
  * the ceiling, which is why the badge caps at "99+".
  */
-export async function unreadChatCount(uid: string): Promise<number> {
+export async function unreadChatCount(uid: string, channel: ChatChannel = "central"): Promise<number> {
   const db = getAdminFirestore();
 
-  const markerSnapshot = await db
-    .collection(READS_COLLECTION)
-    .doc(uid)
+  const markerSnapshot = await chatReads(channel).doc(uid)
     .get();
 
   const marker = markerSnapshot.data()?.lastReadAt;
 
-  const messages = db.collection(COLLECTION);
+  const messages = chatMessages(channel);
 
   const snapshot =
     marker instanceof Timestamp
@@ -163,6 +185,7 @@ export async function unreadChatCount(uid: string): Promise<number> {
 export async function markChatRead(
   uid: string,
   through: unknown,
+  channel: ChatChannel = "central",
 ): Promise<void> {
   const parsed = typeof through === "string" ? Date.parse(through) : Number.NaN;
 
@@ -171,7 +194,7 @@ export async function markChatRead(
   );
 
   const db = getAdminFirestore();
-  const reference = db.collection(READS_COLLECTION).doc(uid);
+  const reference = chatReads(channel).doc(uid);
 
   await db.runTransaction(async (transaction) => {
     const snapshot = await transaction.get(reference);

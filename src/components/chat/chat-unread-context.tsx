@@ -25,16 +25,19 @@ const UNREAD_POLL_MS = 20000;
 
 interface ChatUnreadValue {
   unread: number;
+  mentions: number;
   refresh: () => void;
 }
 
 const ChatUnreadContext = createContext<ChatUnreadValue>({
   unread: 0,
+  mentions: 0,
   refresh: () => {},
 });
 
 export function ChatUnreadProvider({ children }: { children: ReactNode }) {
   const [unread, setUnread] = useState(0);
+  const [mentions, setMentions] = useState(0);
   const busy = useRef(false);
 
   const refresh = useCallback(async () => {
@@ -49,9 +52,10 @@ export function ChatUnreadProvider({ children }: { children: ReactNode }) {
 
       if (!response.ok) return;
 
-      const data = (await response.json()) as { unread?: number };
+      const data = (await response.json()) as { unread?: number; mentions?: number };
 
       setUnread(typeof data.unread === "number" ? data.unread : 0);
+      setMentions(typeof data.mentions === "number" ? data.mentions : 0);
     } catch {
       // The badge is supplementary: keep the last known count and retry on the
       // next poll rather than showing an error in the chrome.
@@ -74,7 +78,7 @@ export function ChatUnreadProvider({ children }: { children: ReactNode }) {
     };
 
     // The chat panel clears the badge the moment it records a read marker.
-    const onRead = () => setUnread(0);
+    const onRead = () => { setUnread(0); setMentions(0); };
 
     window.addEventListener("focus", onFocus);
     window.addEventListener(CHAT_READ_EVENT, onRead);
@@ -87,7 +91,7 @@ export function ChatUnreadProvider({ children }: { children: ReactNode }) {
   }, [refresh]);
 
   return (
-    <ChatUnreadContext.Provider value={{ unread, refresh }}>
+    <ChatUnreadContext.Provider value={{ unread, mentions, refresh }}>
       {children}
     </ChatUnreadContext.Provider>
   );

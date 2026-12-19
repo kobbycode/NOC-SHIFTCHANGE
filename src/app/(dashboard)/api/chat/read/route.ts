@@ -9,6 +9,7 @@ import { getCurrentUser } from "@/lib/auth/session";
 
 import { isSameOrigin } from "@/lib/http/same-origin";
 
+import { isChatChannel } from "@/types/chat";
 import { markChatRead } from "@/lib/chat/chat-service";
 
 export const runtime = "nodejs";
@@ -62,7 +63,9 @@ export async function POST(request: NextRequest) {
       : undefined;
 
   try {
-    await markChatRead(actor.uid, through);
+    const channel = typeof body === "object" && body !== null && "channel" in body ? body.channel : "central";
+    if (!isChatChannel(channel)) return respond({ success: false }, 400);
+    await markChatRead(actor.uid, through, channel);
 
     return respond({ success: true });
   } catch (error) {

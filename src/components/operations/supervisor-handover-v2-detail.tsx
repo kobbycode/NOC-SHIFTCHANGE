@@ -107,11 +107,11 @@ export function SupervisorHandoverV2Detail({ view, atomicAcceptanceEnabled, reco
     ? null
     : content.participants.find((item) => item.uid === closureSubjectUid)?.name ?? null;
 
-  return <main className="mx-auto max-w-4xl space-y-6 p-4 sm:p-6">
-    <header className="space-y-1">
-      <Link href="/supervisor/handovers/v2" className="text-sm text-blue-700 underline">← All v2 handovers</Link>
-      <h1 className="text-2xl font-bold">Supervisor view · Equal-technician handover (v2)</h1>
-      <p className="text-sm text-neutral-600">The handover evidence is read-only here. Supervisors never accept a handover, declare attendance or clock anyone in; the recovery panel below can only add a recovery approval signature.</p>
+  return <div className="supervisor-handover-detail space-y-6">
+    <header className="space-y-2">
+      <Link href="/supervisor/handovers/v2" className="inline-flex min-h-10 items-center text-sm font-medium text-[var(--muted)] hover:text-[var(--foreground)]">← Back to team handovers</Link>
+      <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Technician handover report</h1>
+      <p className="text-sm text-[var(--muted)]">Review team records and confirmations here. Any recovery approval is handled separately.</p>
       <p className="text-sm">Status: <strong>{aggregate.lifecycleStatus.replaceAll("_", " ")}</strong></p>
       <p className="text-sm">Scheduled {stamp(aggregate.identity.scheduledStart)}–{stamp(aggregate.identity.scheduledEnd)} (Africa/Accra) · Handover initiated {stamp(content.staff.handoverStartedAt)}</p>
     </header>
@@ -321,5 +321,5 @@ export function SupervisorHandoverV2Detail({ view, atomicAcceptanceEnabled, reco
       <h2 className="font-semibold">Warnings ({content.completeness.warnings.length})</h2>
       <ul>{content.completeness.warnings.map((item) => <li key={item}>• {item}</li>)}</ul>
     </section>}
-  </main>;
+  </div>;
 }

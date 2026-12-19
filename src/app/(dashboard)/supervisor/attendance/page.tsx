@@ -1,44 +1,13 @@
-import {
-  requireUser,
-} from "@/lib/auth/session";
+import { requireUser } from "@/lib/auth/session";
+import { SupervisorPageHeader } from "@/components/layout/supervisor-page-header";
+import { SupervisorAttendanceWorkspace } from "@/components/attendance/supervisor-attendance-workspace";
 
-import {
-  SupervisorAttendanceWorkspace,
-} from "@/components/attendance/supervisor-attendance-workspace";
-
-export default async function SupervisorAttendancePage() {
-  await requireUser([
-    "supervisor",
-  ]);
-
+export default async function SupervisorPage() {
+  await requireUser(["supervisor"]);
   return (
-    <main className="space-y-8 p-6">
-      <div>
-        <h1
-          className="
-            text-3xl font-bold
-            tracking-tight
-            text-slate-900
-            dark:text-white
-          "
-        >
-          Attendance
-        </h1>
-
-        <p
-          className="
-            mt-2 text-sm
-            text-[var(--muted)]
-            dark:text-slate-400
-          "
-        >
-          Review authoritative
-          technician attendance records
-          for operational shifts.
-        </p>
-      </div>
-
+    <div className="supervisor-workspace space-y-6">
+      <SupervisorPageHeader title="Attendance" description="Review who was present for each shift." area="attendance" />
       <SupervisorAttendanceWorkspace />
-    </main>
+    </div>
   );
 }

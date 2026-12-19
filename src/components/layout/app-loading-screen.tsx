@@ -1,3 +1,6 @@
+import Image from "next/image";
+import shiftChangeLogo from "@/app/icon.svg";
+
 interface AppLoadingScreenProps {
   label: string;
 }
@@ -10,14 +13,15 @@ export function AppLoadingScreen({ label }: AppLoadingScreenProps) {
       aria-live="polite"
     >
       <span className="sr-only">{label}</span>
-
-      <p
+      <Image
+        src={shiftChangeLogo}
+        alt=""
+        width={72}
+        height={72}
+        unoptimized
         aria-hidden="true"
-        className="text-lg font-semibold tracking-tight text-[var(--foreground)]"
-      >
-        ShiftChange 2.0
-      </p>
-
+        className="size-[72px]"
+      />
       <div
         aria-hidden="true"
         className="page-loading-track h-1 w-48 rounded-full bg-[var(--elevated)]"

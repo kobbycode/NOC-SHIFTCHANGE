@@ -20,6 +20,12 @@ export interface ChatMessage {
   authorName: string;
   authorRole: UserRole;
   text: string;
+  reply?: ChatReply;
+  attachment?: ChatAttachment;
+  mentions?: ChatPerson[];
+  reactions?: ChatReactionEntry[];
+  pinned?: boolean;
+  starred?: boolean;
   /** ISO-8601 timestamp, or null when the server has not stamped the message yet. */
   createdAt: string | null;
 }
@@ -39,4 +45,51 @@ const ROLE_LABELS: Record<UserRole, string> = {
 
 export function chatRoleLabel(role: UserRole): string {
   return ROLE_LABELS[role];
+}
+
+export const CHAT_REACTIONS = ["👍", "✅", "❤️", "👀", "🙏"] as const;
+export type ChatReaction = (typeof CHAT_REACTIONS)[number];
+
+export interface ChatPerson {
+  uid: string;
+  name: string;
+}
+
+export interface ChatReply {
+  id: string;
+  authorName: string;
+  text: string;
+}
+
+export interface ChatAttachment {
+  voice?: boolean;
+  name: string;
+  contentType: string;
+  size: number;
+}
+
+export interface ChatReactionEntry {
+  emoji: ChatReaction;
+  count: number;
+  reacted: boolean;
+}
+
+export interface ChatActivity {
+  starred: ChatMessage[];
+  pinned: ChatMessage[];
+  typing: ChatPerson[];
+  mentions: ChatMessage[];
+}
+
+export const CHAT_CHANNELS = ["central", "morning", "night"] as const;
+export type ChatChannel = (typeof CHAT_CHANNELS)[number];
+
+export function isChatChannel(value: unknown): value is ChatChannel {
+  return typeof value === "string" && CHAT_CHANNELS.some(channel => channel === value);
+}
+
+export interface ChatReadReceipt {
+  uid: string;
+  name: string;
+  readAt: string | null;
 }

@@ -2,12 +2,13 @@
 
 import {
   Check,
+  ChevronDown,
+  LayoutGrid,
   LoaderCircle,
   Lock,
   LogOut,
   Menu,
   Plus,
-  UserRound,
   X,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -41,6 +42,7 @@ import {
 } from "@/components/chat/chat-header-link";
 
 import { usePathname } from "next/navigation";
+import { navigationGroupForLabel } from "@/config/navigation-presentation";
 
 interface AppHeaderProps {
   role: UserRole;
@@ -258,28 +260,23 @@ export function AppHeader({
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [passwordPromptSlot, busy]);
 
-  function getSectionTitle(
-    path: string,
-    navItems: NavigationItem[]
-  ): string {
+  function getSectionItem(path: string, navItems: NavigationItem[]) {
     let bestMatch: NavigationItem | null = null;
     let bestLength = -1;
-
     for (const item of navItems) {
-      const matches =
-        path === item.href ||
-        path.startsWith(`${item.href}/`);
-
-      if (matches && item.href.length > bestLength) {
-        bestLength = item.href.length;
+      const pathOnly = item.href.split("?")[0];
+      if ((path === pathOnly || path.startsWith(pathOnly + "/")) && pathOnly.length > bestLength) {
         bestMatch = item;
+        bestLength = pathOnly.length;
       }
     }
-
-    return bestMatch ? bestMatch.label : path;
+    return bestMatch;
   }
 
-  const sectionTitle = getSectionTitle(pathname, navigation);
+  const sectionItem = getSectionItem(pathname, navigation);
+  const sectionTitle = sectionItem?.label ?? "Workspace";
+  const SectionIcon = sectionItem?.icon ?? LayoutGrid;
+  const sectionGroup = navigationGroupForLabel(sectionTitle);
 
   const passwordTarget = passwordPromptSlot
     ? accounts.find((account) => account.slot === passwordPromptSlot) ?? null
@@ -287,9 +284,9 @@ export function AppHeader({
 
   return (
     <>
-    <header data-dashboard-header
+    <header data-dashboard-header data-group={sectionGroup}
       className="
-        sticky top-0 z-30
+        modern-header sticky top-0 z-30
         flex h-16 min-w-0 items-center
         justify-between gap-2
         border-b border-[var(--border)]
@@ -324,10 +321,13 @@ export function AppHeader({
           <Menu size={22} />
         </button>
 
+        <div className="header-page-icon" aria-hidden="true">
+          <SectionIcon size={22} strokeWidth={1.8} />
+        </div>
         <div className="min-w-0">
           <h2
             className="
-              truncate whitespace-nowrap text-base font-semibold
+              header-page-title truncate whitespace-nowrap text-base font-semibold
               text-[var(--foreground)] sm:text-lg
               dark:text-[var(--foreground)]
             "
@@ -335,13 +335,13 @@ export function AppHeader({
             {sectionTitle}
           </h2>
 
-          <p className="hidden truncate text-xs text-[var(--muted)] sm:block">
+          <p className="header-workspace hidden truncate text-xs text-[var(--muted)] sm:block">
             {roleTitle} Workspace
           </p>
         </div>
       </div>
 
-      <div className="flex shrink-0 items-center gap-1">
+      <div className="header-actions flex shrink-0 items-center gap-1">
         <ChatHeaderLink />
 
         <ThemeToggle />
@@ -368,23 +368,20 @@ export function AppHeader({
             aria-expanded={accountOpen}
             aria-controls={accountOpen ? "dashboard-account-panel" : undefined}
             onClick={() => setAccountOpen((open) => !open)}
-            className="group flex items-center gap-2 rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--foreground)] pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+            className="header-account-button group"
           >
-            <span
-              data-header-account-name
-              className="hidden max-w-44 truncate text-sm font-medium text-[var(--foreground)] sm:block"
-            >
-              {fullName}
+            <span className="header-avatar" aria-hidden="true">{initials(fullName)}</span>
+            <span className="header-account-copy" data-header-account-name>
+              <span className="header-account-name">{fullName}</span>
+              <span className="header-account-role">{roleTitle}</span>
             </span>
-            <span className="grid size-8 place-items-center rounded-full bg-[var(--accent)] text-[var(--accent-foreground)] group-hover:bg-[var(--accent-hover)]">
-              <UserRound size={16} strokeWidth={1.75} aria-hidden="true" />
-            </span>
+            <ChevronDown className="header-account-chevron" size={15} aria-hidden="true" />
           </button>
 
           {accountOpen && (
             <div
               id="dashboard-account-panel"
-              className="absolute right-0 z-40 mt-2 w-72 max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] text-[var(--foreground)] shadow-lg"
+              className="header-account-panel absolute right-0 z-40 mt-2 w-72 max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] text-[var(--foreground)] shadow-lg"
             >
               <div className="border-b border-[var(--border)] px-4 py-3">
                 <p className="text-sm font-semibold wrap-anywhere">{fullName}</p>
@@ -460,6 +457,11 @@ export function AppHeader({
                   {switchError}
                 </p>
               )}
+
+              <div className="flex items-center justify-between border-b border-[var(--border)] px-4 py-2">
+                <span className="text-sm font-medium">Appearance</span>
+                <ThemeToggle />
+              </div>
 
               <Link
                 href="/login?add=1"
