@@ -1,14 +1,16 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
+import { HandoverPageIntro, HandoverReportList } from "./handover-presentation";
 import type { HandoverWorkspaceData } from "@/lib/operations/handover-workspace";
 
-export function HandoverWorkspace({ data, manager }: { data: HandoverWorkspaceData; manager: boolean }) {
+export function HandoverWorkspace({ data, manager, children }: { data: HandoverWorkspaceData; manager: boolean; children?: ReactNode }) {
   const router = useRouter(), lock = useRef(false);
   const [busy, setBusy] = useState(false), [error, setError] = useState("");
   const field = "block w-full rounded-lg border bg-transparent p-2";
-  return <div className="space-y-6"><header><h1 className="text-2xl font-bold">Shift handovers</h1><p className="mt-2 text-sm">Review shared shift evidence, authenticate your confirmation, and retain completed reports.</p></header>
+  return <div className="space-y-6"><HandoverPageIntro reports={data.reports} v2Reports={data.v2Reports} manager={manager} />
+    {children}
     {manager && <section className="space-y-3 rounded-xl border p-5"><h2 className="text-lg font-semibold">Prepare incoming reservation</h2><p className="text-sm">First finish operational entries, then begin handover in <Link className="text-blue-600 underline" href="/supervisor/shifts">Shift Management</Link>. Beginning handover locks operational edits.</p>
       {data.availableShifts.length === 0 ? <p className="text-sm">No unreserved shifts awaiting handover.</p> : <form className="grid gap-3 sm:grid-cols-2" onSubmit={async event => {
         event.preventDefault(); if (lock.current) return; lock.current = true; setBusy(true); setError("");
@@ -26,7 +28,6 @@ export function HandoverWorkspace({ data, manager }: { data: HandoverWorkspaceDa
         <label className="text-sm">Incoming start (local time)<input className={field} name="start" type="datetime-local" required/></label><label className="text-sm">Incoming end (local time)<input className={field} name="end" type="datetime-local" required/></label>
         <button disabled={busy} className="btn-accent rounded-lg p-3">{busy ? "Preparing…" : "Reserve incoming pair"}</button></fieldset>
       </form>}{error && <p role="alert" className="text-red-700">{error}</p>}</section>}
-    <section className="space-y-3"><h2 className="text-lg font-semibold">{manager ? "Reports and participant reviews" : "Your outgoing and incoming handovers"}</h2>{data.reports.length === 0 && <p>No handovers available yet.</p>}{data.reports.map(report => <Link key={report.shiftId} href={`/${manager ? "supervisor" : "technician"}/handovers/${encodeURIComponent(report.shiftId)}`} className="block space-y-2 rounded-xl border p-5 hover:border-blue-500"><p className="font-semibold">Handover report</p><p className="text-sm">{report.status.replaceAll("_", " ")} · Revision {report.revision} · Incoming {new Date(report.scheduledStart).toLocaleString()}</p><p className="text-sm text-blue-600">Review report and participant evidence →</p></Link>)}</section>
-    {data.v2Reports.length > 0 && <section className="space-y-3"><h2 className="text-lg font-semibold">Equal-technician handovers (v2 preview)</h2>{data.v2Reports.map(report => <Link key={report.shiftId} href={`/technician/handovers/v2/${encodeURIComponent(report.shiftId)}`} className="block space-y-2 rounded-xl border p-5 hover:border-blue-500"><p className="font-semibold">Equal-technician handover</p><p className="text-sm">{report.status.replaceAll("_", " ")} · Revision {report.revision} · Incoming {new Date(report.scheduledStart).toLocaleString()}</p><p className="text-sm text-blue-600">Open the v2 report workflow →</p></Link>)}</section>}
+    <HandoverReportList reports={data.reports} v2Reports={data.v2Reports} manager={manager} />
   </div>;
 }

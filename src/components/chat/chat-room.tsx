@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
-import { ArrowDown, AtSign, FileText, Paperclip, Pin, RefreshCw, Reply, Search, Send, Smile, Star, UsersRound, X } from "lucide-react";
+import { ArrowDown, AtSign, FileText, MoreHorizontal, Paperclip, Pin, Plus, RefreshCw, Reply, Search, Send, Smile, Star, UsersRound, X } from "lucide-react";
 import { ChatMessageActions } from "./chat-message-actions";
 import { ChatVoiceRecorder } from "./chat-voice-recorder";
 import { ChatReplyGesture } from "./chat-reply-gesture";
@@ -60,6 +60,7 @@ export function ChatRoom({ viewer, initialMessages, channel, active }: { viewer:
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [emojiOpen, setEmojiOpen] = useState(false);
+  const [composeToolsOpen, setComposeToolsOpen] = useState(false);
   const [drawer, setDrawer] = useState<"pins" | "mentions" | "stars" | null>(null);
   const [showJump, setShowJump] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
@@ -288,18 +289,30 @@ export function ChatRoom({ viewer, initialMessages, channel, active }: { viewer:
 
   return (
     <section className="chat-conversation flex flex-col overflow-hidden border border-[var(--border)] bg-[var(--surface)] shadow-sm" aria-label={channel + " chat"}>
-      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] px-4 py-3 sm:px-5">
-        <div className="flex items-center gap-3">
+      <header className="chat-room-header flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] px-4 py-3 sm:px-5">
+        <div className="chat-room-identity flex items-center gap-3">
           <span className="chat-group-avatar grid size-11 place-items-center"><UsersRound size={22} aria-hidden="true" /></span>
           <div><h1 className="text-lg font-semibold">{channel === "central" ? "Central Chat" : channel === "morning" ? "Morning shift chat" : "Night shift chat"}</h1><p className="text-xs text-[var(--muted)]">Shared team conversation</p></div>
         </div>
-        <div className="flex items-center gap-1">
+        <div className="chat-header-tools flex items-center gap-1">
           <button type="button" className="chat-tool" aria-label="Starred messages" aria-expanded={drawer === "stars"} onClick={() => setDrawer(drawer === "stars" ? null : "stars")}><Star size={18} /></button>
           <button type="button" className="chat-tool" aria-label="Pinned messages" aria-expanded={drawer === "pins"} onClick={() => setDrawer(drawer === "pins" ? null : "pins")}><Pin size={18} /></button>
           <button type="button" className="chat-tool" aria-label="Your mentions" aria-expanded={drawer === "mentions"} onClick={() => setDrawer(drawer === "mentions" ? null : "mentions")}><AtSign size={18} /></button>
           <button type="button" className="chat-tool" aria-label="Search loaded messages" aria-expanded={searchOpen} onClick={() => { setSearchOpen(!searchOpen); if (searchOpen) setQuery(""); }}><Search size={19} /></button>
           <button type="button" className="chat-tool" aria-label="Refresh conversation" onClick={() => void refresh()}><RefreshCw size={18} /></button>
         </div>
+        <details className="chat-mobile-header-menu">
+          <summary className="chat-tool" aria-label="Conversation options"><MoreHorizontal size={22} /></summary>
+          <div className="chat-mobile-menu-items" onClick={event => {
+            if ((event.target as HTMLElement).closest("button")) event.currentTarget.closest("details")?.removeAttribute("open");
+          }}>
+            <button type="button" onClick={() => setDrawer(drawer === "stars" ? null : "stars")}><Star size={17} /> Starred messages</button>
+            <button type="button" onClick={() => setDrawer(drawer === "pins" ? null : "pins")}><Pin size={17} /> Pinned messages</button>
+            <button type="button" onClick={() => setDrawer(drawer === "mentions" ? null : "mentions")}><AtSign size={17} /> Your mentions</button>
+            <button type="button" onClick={() => { setSearchOpen(!searchOpen); if (searchOpen) setQuery(""); }}><Search size={17} /> Search</button>
+            <button type="button" onClick={() => void refresh()}><RefreshCw size={17} /> Refresh</button>
+          </div>
+        </details>
       </header>
       {searchOpen && <div className="flex items-center gap-2 border-b border-[var(--border)] px-4 py-2">
         <Search size={17} /><input aria-label="Search loaded messages" className="min-w-0 flex-1 bg-transparent py-2 text-sm outline-none" placeholder="Search recent messages" value={query} onChange={event => setQuery(event.target.value)} />
@@ -347,7 +360,7 @@ export function ChatRoom({ viewer, initialMessages, channel, active }: { viewer:
               {newDay && <div className="my-4 flex justify-center"><span className="chat-date px-3 py-1 text-xs">{dayKey(message)}</span></div>}
               <article id={"chat-message-" + message.id} className={"flex items-end gap-2 " + (mine ? "justify-end " : "justify-start ") + (first ? "mt-2" : "")}>
                 {!mine && <span className="chat-person-avatar grid size-8 shrink-0 place-items-center text-xs font-semibold" aria-hidden="true">{first ? initials(message.authorName) : ""}</span>}
-                <div className="min-w-0 max-w-[80%] sm:max-w-[68%]">
+                <div className="chat-message-content min-w-0 max-w-[80%] sm:max-w-[68%]">
                   <div className="flex items-end gap-1">
                     <ChatReplyGesture onReply={() => { setReply(message); composeRef.current?.focus(); }}>
                     <div className={"chat-bubble min-w-0 px-3 py-2 " + (mine ? "chat-bubble-mine" : "chat-bubble-team")}>
@@ -388,7 +401,7 @@ export function ChatRoom({ viewer, initialMessages, channel, active }: { viewer:
       </p>}
       {(error || syncError) && <p role="status" className="border-t border-[var(--border)] px-4 py-2 text-sm text-[var(--muted)]">{error || syncError}
         <button type="button" className="ml-2 underline" onClick={() => { setError(""); setSyncError(""); }}>Dismiss</button></p>}
-      <form onSubmit={send} className="relative border-t border-[var(--border)] px-3 py-3 sm:px-4">
+      <form onSubmit={send} className="chat-compose-form relative border-t border-[var(--border)] px-3 py-3 sm:px-4">
         {reply && (
           <div className="chat-reply-preview mb-3 flex items-center gap-3 border-l-3 border-[var(--accent)] bg-[var(--elevated)] px-3 py-2">
             <Reply size={18} className="shrink-0 text-[var(--muted)]" aria-hidden="true" />
@@ -408,9 +421,12 @@ export function ChatRoom({ viewer, initialMessages, channel, active }: { viewer:
         {emojiOpen && <div className="chat-emoji-panel absolute bottom-full left-3 mb-2 flex flex-wrap gap-1 border border-[var(--border)] bg-[var(--surface)] p-2 shadow-md">
           {["🙂", "👍", "✅", "👋", "🙏", "⚠️", "📌", "🎉"].map(emoji => <button key={emoji} type="button" className="chat-tool text-lg" onClick={() => insertEmoji(emoji)}>{emoji}</button>)}
         </div>}
-        <div className="flex items-end gap-1 sm:gap-2">
-          <button type="button" className="chat-tool shrink-0" aria-label="Choose emoji" aria-expanded={emojiOpen} onClick={() => setEmojiOpen(!emojiOpen)}><Smile size={20} /></button>
-          <button type="button" className="chat-tool shrink-0" aria-label="Attach file" onClick={() => fileRef.current?.click()}><Paperclip size={20} /></button>
+        <div className="chat-compose-row flex items-end gap-1 sm:gap-2">
+          <button type="button" className="chat-mobile-compose-toggle chat-tool shrink-0" aria-label="Message tools" aria-expanded={composeToolsOpen} onClick={() => setComposeToolsOpen(!composeToolsOpen)}><Plus size={22} /></button>
+          <div className="chat-compose-tools" data-open={composeToolsOpen ? "true" : "false"}>
+          <button type="button" className="chat-tool shrink-0" aria-label="Choose emoji" aria-expanded={emojiOpen} onClick={() => { setEmojiOpen(!emojiOpen); setComposeToolsOpen(false); }}><Smile size={20} /></button>
+          <button type="button" className="chat-tool shrink-0" aria-label="Attach file" onClick={() => { setComposeToolsOpen(false); fileRef.current?.click(); }}><Paperclip size={20} /></button>
+          </div>
           {active && <ChatVoiceRecorder onRecorded={recording => { setFile(recording); setVoice(true); }} />}
           <input ref={fileRef} type="file" className="hidden" accept=".png,.jpg,.jpeg,.gif,.webp,.pdf,.docx,.xlsx,.txt,.csv"
             onChange={event => {
@@ -421,7 +437,7 @@ export function ChatRoom({ viewer, initialMessages, channel, active }: { viewer:
           <label htmlFor={"chat-draft-" + channel} className="sr-only">Message</label>
           <textarea ref={composeRef} id={"chat-draft-" + channel} value={draft} onChange={event => updateDraft(event.target.value)} onKeyDown={onKeyDown}
             spellCheck={true} autoCorrect="on" autoCapitalize="sentences" lang="en"
-            rows={1} maxLength={CHAT_MESSAGE_MAX_LENGTH} disabled={sending} placeholder="Write a message or @mention…"
+            rows={1} maxLength={CHAT_MESSAGE_MAX_LENGTH} disabled={sending} placeholder="Message…"
             className="chat-composer min-h-11 min-w-0 flex-1 resize-y border border-[var(--border)] px-4 py-3 text-sm outline-none focus:border-[var(--accent)]" />
           <button type="submit" aria-label="Send message" disabled={sending || (!draft.trim() && !file)}
             className="chat-send grid size-11 shrink-0 place-items-center disabled:opacity-50"><Send size={19} /></button>

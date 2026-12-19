@@ -1,3 +1,5 @@
+import { LiveShiftClock } from "@/components/dashboards/live-shift-clock";
+import { ActivityTimeline } from "@/components/dashboards/activity-timeline";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -43,6 +45,8 @@ export default async function SupervisorDashboardPage() {
         <h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">Supervisor Overview</h1>
         <p className="mt-2 text-sm text-[var(--muted)]">Monitor shift coverage, open work, and handover reviews.</p>
       </header>
+
+      <LiveShiftClock scheduledEnd={overview.scheduledEnd} />
 
       <section aria-labelledby="current-shift-title" className="supervisor-shift-panel relative overflow-hidden rounded-2xl border border-[var(--border)] px-5 py-6 text-[var(--foreground)] shadow-sm sm:px-7 sm:py-7">
         <div className="relative flex flex-wrap items-center justify-between gap-5">
@@ -106,6 +110,7 @@ export default async function SupervisorDashboardPage() {
           ))}
         </div>
       </section>
+      <ActivityTimeline entries={overview.recentActivity} />
     </div>
   );
 }

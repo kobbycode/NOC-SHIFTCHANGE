@@ -20,7 +20,7 @@ export function AppLoadingScreen({ label }: AppLoadingScreenProps) {
         height={72}
         unoptimized
         aria-hidden="true"
-        className="size-[72px]"
+        className="app-loading-logo size-[72px]"
       />
       <div
         aria-hidden="true"

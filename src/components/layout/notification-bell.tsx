@@ -75,7 +75,7 @@ export function NotificationBell() {
       <Link
         href="/technician/notifications"
         aria-label="Notifications"
-        className="grid size-8 place-items-center rounded-lg text-[var(--muted)] transition-colors hover:bg-[var(--elevated)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] pointer-coarse:size-11"
+        className="header-notification-trigger grid size-8 place-items-center rounded-lg text-[var(--muted)] transition-colors hover:bg-[var(--elevated)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] pointer-coarse:size-11"
       >
         <Bell size={16} strokeWidth={1.75} aria-hidden="true" />
       </Link>
@@ -117,7 +117,7 @@ export function NotificationBell() {
         onClick={() => void onToggle()}
         aria-label={`Notifications${unread ? `, ${unread} unread` : ""}`}
         aria-expanded={open}
-        className="relative grid size-8 place-items-center rounded-lg text-[var(--muted)] transition-colors hover:bg-[var(--elevated)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] pointer-coarse:size-11"
+        className="header-notification-trigger relative grid size-8 place-items-center rounded-lg text-[var(--muted)] transition-colors hover:bg-[var(--elevated)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] pointer-coarse:size-11"
       >
         <Bell size={16} strokeWidth={1.75} aria-hidden="true" />
         {unread > 0 && (

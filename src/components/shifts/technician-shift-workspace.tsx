@@ -1,5 +1,7 @@
 "use client";
 
+import { LiveShiftClock } from "@/components/dashboards/live-shift-clock";
+
 import {
   useCallback,
   useEffect,
@@ -598,6 +600,7 @@ export function TechnicianShiftWorkspace() {
             </span>
           </div>
 
+          <div className="mt-4"><LiveShiftClock scheduledEnd={currentShift.scheduledEnd} /></div>
           <dl className="mt-6 grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
             <div>
               <dt className="text-xs font-medium uppercase tracking-wide text-slate-400">

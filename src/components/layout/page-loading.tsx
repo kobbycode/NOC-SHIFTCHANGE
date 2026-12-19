@@ -1,3 +1,6 @@
+import Image from "next/image";
+import shiftChangeLogo from "@/app/icon.svg";
+
 interface PageLoadingProps {
   label: string;
 }
@@ -11,6 +14,10 @@ export function PageLoading({ label }: PageLoadingProps) {
     <div className="space-y-6" role="status" aria-live="polite">
       <span className="sr-only">{label}</span>
 
+      <div className="page-loading-brand" aria-hidden="true">
+        <Image src={shiftChangeLogo} alt="" width={28} height={28} unoptimized className="app-loading-logo" />
+        <span>Loading workspace</span>
+      </div>
       <div
         aria-hidden="true"
         className="page-loading-track h-1 rounded-full bg-[var(--elevated)]"

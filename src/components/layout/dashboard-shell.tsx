@@ -27,6 +27,7 @@ import {
 
 import { SignOutDialog } from "./sign-out-dialog";
 
+import { WorkspaceEnhancements } from "./workspace-enhancements";
 import { ChatUnreadProvider } from "@/components/chat/chat-unread-context";
 
 const sidebarStorageKey = "shiftchange.sidebar.collapsed";
@@ -142,6 +143,7 @@ export function DashboardShell({
 
   return (
     <ChatUnreadProvider>
+      <WorkspaceEnhancements role={role} />
       <div
         className="
           dashboard-shell min-h-screen overflow-x-clip bg-[var(--background)]

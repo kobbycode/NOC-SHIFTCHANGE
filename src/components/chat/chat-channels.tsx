@@ -57,7 +57,7 @@ export function ChatChannels({ viewer, initialMessages }: { viewer: ChatViewer; 
     }
   }
 
-  return <div className="space-y-3">
+  return <div className="chat-channels space-y-3">
     <nav aria-label="Chat groups" className="chat-tabs relative flex flex-wrap gap-1 border-b border-[var(--border)]">
       {CHAT_CHANNELS.map(item => <button key={item} type="button" aria-current={item === channel ? "page" : undefined}
         aria-busy={pending === item}

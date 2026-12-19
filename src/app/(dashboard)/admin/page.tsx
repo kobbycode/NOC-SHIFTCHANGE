@@ -1,3 +1,5 @@
+import { LiveShiftClock } from "@/components/dashboards/live-shift-clock";
+import { ActivityTimeline } from "@/components/dashboards/activity-timeline";
 import Link from "next/link";
 import { Suspense } from "react";
 import {
@@ -110,6 +112,8 @@ export default async function AdminDashboardPage() {
         </p>
       </header>
 
+      <LiveShiftClock scheduledEnd={overview.scheduledEnd} />
+
       <section
         aria-labelledby="admin-current-shift"
         className={`${panelClass} flex flex-wrap items-center gap-x-4 gap-y-3 p-4 sm:p-5`}
@@ -185,6 +189,7 @@ export default async function AdminDashboardPage() {
           </ul>
         </section>
       </div>
+      <ActivityTimeline entries={overview.recentActivity} />
     </div>
   );
 }

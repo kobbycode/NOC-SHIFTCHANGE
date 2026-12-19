@@ -11,7 +11,8 @@ export default async function HandoversPage() {
     ? await listEqualHandoverInitiationShifts(actor.uid) : [];
   const data = await getHandoverWorkspace(actor);
   return <>
-    {initiations.length > 0 && <EqualHandoverInitiationEntries initiations={initiations}/>}
-    <HandoverWorkspace data={data} manager={false}/>
+    <HandoverWorkspace data={data} manager={false}>
+      {initiations.length > 0 && <EqualHandoverInitiationEntries initiations={initiations}/>}
+    </HandoverWorkspace>
   </>;
 }

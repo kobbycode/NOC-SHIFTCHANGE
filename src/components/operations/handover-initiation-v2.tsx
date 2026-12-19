@@ -57,9 +57,9 @@ type Outcome = { ok: boolean; status: number; error: string | null; payload: Rec
 // cannot link to it.
 export function EqualHandoverInitiationEntries({ initiations }: { initiations: readonly EqualHandoverInitiationContext[] }) {
   const router = useRouter();
-  return <section aria-labelledby="v2-initiation-entries" className="mb-6 space-y-3">
-    <h2 id="v2-initiation-entries" className="text-lg font-semibold">Start an equal-technician handover (v2 preview)</h2>
-    <label className="block max-w-xl text-sm">Eligible outgoing shift
+  return <section aria-labelledby="v2-initiation-entries" className="handover-initiation-panel mb-6 space-y-3">
+    <h2 id="v2-initiation-entries" className="text-lg font-semibold">Start a team handover</h2>
+    <label className="block max-w-xl text-sm">Outgoing shift
       <select className={field} defaultValue=""
         onChange={event => { if (event.target.value) router.push(`/technician/handovers/v2/${encodeURIComponent(event.target.value)}`); }}>
         <option value="">Select a shift</option>
@@ -68,7 +68,7 @@ export function EqualHandoverInitiationEntries({ initiations }: { initiations: r
         </option>)}
       </select>
     </label>
-    <p className="text-sm">Either outgoing technician of the pair can initiate; opening the shift shows the same step for both, and a repeated initiation replays the existing reservation instead of creating another one.</p>
+    <p className="text-sm">Either technician can open the shift to continue the shared handover.</p>
   </section>;
 }
 

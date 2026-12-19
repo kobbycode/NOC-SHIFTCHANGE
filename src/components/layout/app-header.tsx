@@ -3,6 +3,7 @@
 import {
   Check,
   ChevronDown,
+  Search,
   LayoutGrid,
   LoaderCircle,
   Lock,
@@ -42,6 +43,7 @@ import {
 } from "@/components/chat/chat-header-link";
 
 import { usePathname } from "next/navigation";
+import { openWorkspaceSearch } from "./workspace-enhancements";
 import { navigationGroupForLabel } from "@/config/navigation-presentation";
 
 interface AppHeaderProps {
@@ -342,6 +344,9 @@ export function AppHeader({
       </div>
 
       <div className="header-actions flex shrink-0 items-center gap-1">
+        <button type="button" aria-label="Search workspace" title="Search workspace (Ctrl or ⌘ + K)" onClick={openWorkspaceSearch}>
+          <Search size={17} aria-hidden="true" />
+        </button>
         <ChatHeaderLink />
 
         <ThemeToggle />
