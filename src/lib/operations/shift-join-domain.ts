@@ -252,6 +252,82 @@ export function assertPrimaryTechnicianCanJoinShift(input: {
   );
 }
 
+/**
+ * Standing additional morning technicians are materialized as `additional`
+ * shift members when the morning shift is created. They join through their own
+ * personal attendance, exactly like the permanent pair, but the membership must
+ * already exist and no temporary authorization is involved. A per-shift absence
+ * declaration blocks joining for that shift only.
+ */
+export function assertStandingAdditionalTechnicianCanJoinShift(input: {
+  identity: ActiveShiftJoinIdentity;
+  actorUid: string;
+  memberDocumentId: string;
+  member: unknown;
+  schedule: unknown;
+  absence: unknown;
+}): void {
+  if (input.identity.primaryTechnicianIds.includes(input.actorUid)) {
+    throw new ShiftJoinDomainError(
+      "A permanent primary technician cannot join through additional-morning authority.",
+      409
+    );
+  }
+
+  const member = input.member as {
+    shiftId?: unknown;
+    technicianId?: unknown;
+    role?: unknown;
+    leftAt?: unknown;
+  } | null;
+
+  if (
+    !member ||
+    input.memberDocumentId !==
+      `${input.identity.shiftId}_${input.actorUid}` ||
+    member.shiftId !== input.identity.shiftId ||
+    member.technicianId !== input.actorUid ||
+    member.role !== "additional" ||
+    member.leftAt !== null
+  ) {
+    throw new ShiftJoinDomainError(
+      "A current additional morning membership is required to join.",
+      409
+    );
+  }
+
+  const absence = input.absence as {
+    shiftId?: unknown;
+    technicianUid?: unknown;
+    status?: unknown;
+  } | null;
+
+  if (absence) {
+    if (
+      absence.shiftId !== input.identity.shiftId ||
+      absence.technicianUid !== input.actorUid
+    ) {
+      throw new ShiftJoinDomainError(
+        "The shift absence record is inconsistent.",
+        409
+      );
+    }
+
+    if (absence.status === "active") {
+      throw new ShiftJoinDomainError(
+        "This technician is marked absent for this shift.",
+        403
+      );
+    }
+  }
+
+  assertActiveScheduleEntry(
+    input.schedule,
+    input.actorUid,
+    input.identity.shiftId
+  );
+}
+
 export function assertTemporaryTechnicianCanJoinShift(input: {
   identity: ActiveShiftJoinIdentity;
   actorUid: string;
@@ -396,6 +472,9 @@ export function createShiftAttendanceRecord(input: {
     !isCanonicalTimestamp(input.recordedAt) ||
     (input.participationAuthority ===
       ATTENDANCE_PARTICIPATION_AUTHORITIES.PRIMARY &&
+      input.authorizationId !== null) ||
+    (input.participationAuthority ===
+      ATTENDANCE_PARTICIPATION_AUTHORITIES.STANDING_ADDITIONAL &&
       input.authorizationId !== null) ||
     (input.participationAuthority ===
       ATTENDANCE_PARTICIPATION_AUTHORITIES.TEMPORARY_AUTHORIZED &&

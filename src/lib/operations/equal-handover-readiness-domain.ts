@@ -170,7 +170,10 @@ export function evaluateEqualHandoverReadiness(
     invalidAbsences: positionSorted(invalidAbsences) as EqualHandoverPosition[],
     confirmedCount,
     absenceCount: evidence.absences.length,
-    requiredConfirmations: 4,
+    // The incoming pair is fixed at two; the outgoing side carries the two
+    // permanent-pair technicians plus any snapshotted standing additional
+    // participants. Every eligible participant owes a personal confirmation.
+    requiredConfirmations: Math.max(evidence.participants.length, 4),
     supportedAbsences: 1,
     lifecycleStatus: evidence.lifecycleStatus,
     boundReportId: evidence.boundReportId,

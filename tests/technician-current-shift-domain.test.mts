@@ -63,6 +63,9 @@ const attendanceTime =
 const handoverTime =
   "2026-10-03T13:55:00.000Z";
 
+const additionalJoinedAt =
+  "2026-10-03T06:07:00.000Z";
+
 const scheduledEnd =
   "2026-10-03T14:00:00.000Z";
 
@@ -228,7 +231,8 @@ function attendance(
   technicianUid: string,
   authority:
     | "primary"
-    | "temporary_authorized",
+    | "temporary_authorized"
+    | "standing_additional",
 ) {
   const auth =
     authorization();
@@ -243,9 +247,9 @@ function attendance(
     participationAuthority:
       authority,
     authorizationId:
-      authority === "primary"
-        ? null
-        : auth.id,
+      authority === "temporary_authorized"
+        ? auth.id
+        : null,
     clockIn: null,
     clockOut: null,
     isProvisional: false,
@@ -253,6 +257,58 @@ function attendance(
       attendanceTime,
     updatedAt:
       attendanceTime,
+  };
+}
+
+function additionalMembership(
+  technicianUid: string,
+  overrides:
+    Record<string, unknown> = {},
+) {
+  return {
+    id:
+      `${shiftId}_${technicianUid}`,
+    shiftId,
+    technicianId:
+      technicianUid,
+    role: "additional",
+    joinedAt:
+      additionalJoinedAt,
+    leftAt: null,
+    ...overrides,
+  };
+}
+
+function activeSchedule(
+  technicianUid: string,
+  status:
+    | "scheduled"
+    | "active"
+    | "handover_pending" = "active",
+) {
+  return {
+    technicianUid,
+    entries: [
+      {
+        shiftId,
+        scheduledStart,
+        scheduledEnd,
+        status,
+      },
+    ],
+  };
+}
+
+function memberAbsence(
+  technicianUid: string,
+  status: "active" | "cleared",
+) {
+  return {
+    id:
+      `${shiftId}_${technicianUid}`,
+    shiftId,
+    technicianUid,
+    status,
   };
 }
 
@@ -275,6 +331,18 @@ function resolve(
       unknown;
     firstShiftBootstrapAvailable?:
       boolean;
+    shiftMember?:
+      unknown | null;
+    shiftMemberDocumentId?:
+      string | null;
+    shiftMemberAbsence?:
+      unknown | null;
+    shiftMemberAbsenceDocumentId?:
+      string | null;
+    technicianSchedule?:
+      unknown | null;
+    technicianScheduleDocumentId?:
+      string | null;
   },
 ) {
   const includeAuthorization =
@@ -332,6 +400,39 @@ function resolve(
 
     attendance:
       attendanceValue,
+
+    shiftMember:
+      options?.shiftMember ?? null,
+
+    shiftMemberDocumentId:
+      options?.shiftMemberDocumentId !==
+      undefined
+        ? options.shiftMemberDocumentId
+        : options?.shiftMember
+          ? `${shiftId}_${technicianUid}`
+          : null,
+
+    shiftMemberAbsence:
+      options?.shiftMemberAbsence ?? null,
+
+    shiftMemberAbsenceDocumentId:
+      options?.shiftMemberAbsenceDocumentId !==
+      undefined
+        ? options.shiftMemberAbsenceDocumentId
+        : options?.shiftMemberAbsence
+          ? `${shiftId}_${technicianUid}`
+          : null,
+
+    technicianSchedule:
+      options?.technicianSchedule ?? null,
+
+    technicianScheduleDocumentId:
+      options?.technicianScheduleDocumentId !==
+      undefined
+        ? options.technicianScheduleDocumentId
+        : options?.technicianSchedule
+          ? technicianUid
+          : null,
 
     firstShiftBootstrapAvailable:
       options
@@ -842,6 +943,231 @@ test(
           },
         ),
       /does not match current shift authority/i,
+    );
+  },
+);
+
+test(
+  "scheduled standing additional technician sees assignment without start or join authority",
+  () => {
+    const result =
+      resolve(
+        unrelatedTechnician,
+        "scheduled",
+        {
+          shiftMember:
+            additionalMembership(
+              unrelatedTechnician,
+            ),
+          technicianSchedule:
+            activeSchedule(
+              unrelatedTechnician,
+              "scheduled",
+            ),
+        },
+      );
+
+    assert.ok(result);
+
+    assert.equal(
+      result.participationAuthority,
+      "standing_additional",
+    );
+
+    assert.equal(
+      result.authorizationId,
+      null,
+    );
+
+    assert.equal(
+      result.canStart,
+      false,
+    );
+
+    assert.equal(
+      result.canJoin,
+      false,
+    );
+
+    assert.equal(
+      result.joinedAt,
+      null,
+    );
+  },
+);
+
+test(
+  "active standing additional technician with an active schedule can join",
+  () => {
+    const result =
+      resolve(
+        unrelatedTechnician,
+        "active",
+        {
+          shiftMember:
+            additionalMembership(
+              unrelatedTechnician,
+            ),
+          technicianSchedule:
+            activeSchedule(
+              unrelatedTechnician,
+            ),
+        },
+      );
+
+    assert.ok(result);
+
+    assert.equal(
+      result.participationAuthority,
+      "standing_additional",
+    );
+
+    assert.equal(
+      result.authorizationId,
+      null,
+    );
+
+    assert.equal(
+      result.canStart,
+      false,
+    );
+
+    assert.equal(
+      result.canJoin,
+      true,
+    );
+
+    assert.equal(
+      result.attendance,
+      null,
+    );
+  },
+);
+
+test(
+  "active standing additional technician with an active absence cannot join",
+  () => {
+    const result =
+      resolve(
+        unrelatedTechnician,
+        "active",
+        {
+          shiftMember:
+            additionalMembership(
+              unrelatedTechnician,
+            ),
+          shiftMemberAbsence:
+            memberAbsence(
+              unrelatedTechnician,
+              "active",
+            ),
+          technicianSchedule:
+            activeSchedule(
+              unrelatedTechnician,
+            ),
+        },
+      );
+
+    assert.ok(result);
+
+    assert.equal(
+      result.participationAuthority,
+      "standing_additional",
+    );
+
+    assert.equal(
+      result.canJoin,
+      false,
+    );
+  },
+);
+
+test(
+  "active standing additional technician without an active schedule entry cannot join",
+  () => {
+    const result =
+      resolve(
+        unrelatedTechnician,
+        "active",
+        {
+          shiftMember:
+            additionalMembership(
+              unrelatedTechnician,
+            ),
+          technicianSchedule:
+            activeSchedule(
+              unrelatedTechnician,
+              "scheduled",
+            ),
+        },
+      );
+
+    assert.ok(result);
+
+    assert.equal(
+      result.participationAuthority,
+      "standing_additional",
+    );
+
+    assert.equal(
+      result.canJoin,
+      false,
+    );
+  },
+);
+
+test(
+  "standing additional attendance is exposed with null authorization identity",
+  () => {
+    const result =
+      resolve(
+        unrelatedTechnician,
+        "active",
+        {
+          shiftMember:
+            additionalMembership(
+              unrelatedTechnician,
+            ),
+          attendanceValue:
+            attendance(
+              unrelatedTechnician,
+              "standing_additional",
+            ),
+          technicianSchedule:
+            activeSchedule(
+              unrelatedTechnician,
+            ),
+        },
+      );
+
+    assert.ok(result);
+
+    assert.equal(
+      result.participationAuthority,
+      "standing_additional",
+    );
+
+    assert.equal(
+      result.authorizationId,
+      null,
+    );
+
+    assert.ok(result.attendance);
+    assert.equal(
+      result.attendance.participationAuthority,
+      "standing_additional",
+    );
+    assert.equal(
+      result.attendance.authorizationId,
+      null,
+    );
+    assert.equal(
+      result.joinedAt,
+      attendanceTime,
+    );
+    assert.equal(
+      result.canJoin,
+      false,
     );
   },
 );

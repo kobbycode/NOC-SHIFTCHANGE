@@ -165,6 +165,69 @@ async function readFoundingTemporaryParticipantship(input: {
   );
 }
 
+async function readStandingAdditionalParticipantship(input: {
+  shiftId: string;
+  technicianUid: string;
+  permanentPairId: unknown;
+  slotGeneration: number;
+  slotToken: string;
+}): Promise<boolean> {
+  if (!isIdentifier(input.permanentPairId, 512)) return false;
+
+  const { shiftMembers, nextShiftAuthorizations } = getOperationalCollections();
+  const memberSnapshot = await shiftMembers
+    .doc(`${input.shiftId}_${input.technicianUid}`)
+    .get();
+  if (!memberSnapshot.exists) return false;
+
+  const member = memberSnapshot.data();
+  if (!member || typeof member !== "object" || Array.isArray(member)) {
+    return false;
+  }
+
+  const record = member as Record<string, unknown>;
+  if (
+    record.id !== memberSnapshot.id ||
+    record.shiftId !== input.shiftId ||
+    record.technicianId !== input.technicianUid ||
+    record.role !== "additional" ||
+    record.leftAt !== null ||
+    typeof record.joinedAt !== "string" ||
+    !Number.isFinite(Date.parse(record.joinedAt))
+  ) {
+    return false;
+  }
+
+  // A temporarily authorized additional member is named by the deterministic
+  // next-shift authorization for this slot; that technician is not standing.
+  let authorizationDocumentId: string;
+  try {
+    authorizationDocumentId = createNextShiftAuthorizationDocumentId(
+      input.permanentPairId,
+      input.slotGeneration,
+      input.slotToken,
+    );
+  } catch {
+    return false;
+  }
+
+  const authorizationSnapshot = await nextShiftAuthorizations
+    .doc(authorizationDocumentId)
+    .get();
+  if (authorizationSnapshot.exists) {
+    const authorization = authorizationSnapshot.data();
+    if (
+      authorization &&
+      authorization.shiftId === input.shiftId &&
+      authorization.authorizedTechnicianUid === input.technicianUid
+    ) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
 async function readActiveShiftFacts(input: {
   shiftId: string;
   technicianUid: string;
@@ -221,6 +284,20 @@ async function readActiveShiftFacts(input: {
     participantIds = [...primaryTechnicianIds, input.technicianUid];
   }
 
+  let standingAdditionalTechnicianIds: readonly string[] = [];
+  if (
+    !participantIds.includes(input.technicianUid) &&
+    (await readStandingAdditionalParticipantship({
+      shiftId: input.shiftId,
+      technicianUid: input.technicianUid,
+      permanentPairId: shift.permanentPairId,
+      slotGeneration: input.slotGeneration,
+      slotToken: input.slotToken,
+    }))
+  ) {
+    standingAdditionalTechnicianIds = [input.technicianUid];
+  }
+
   let personallyAcceptedShiftId: string | null = null;
   if (
     !isFoundingShift &&
@@ -239,6 +316,7 @@ async function readActiveShiftFacts(input: {
       id: input.shiftId,
       status,
       primaryTechnicianIds: participantIds,
+      standingAdditionalTechnicianIds,
       isFoundingShift,
     },
     personallyAcceptedShiftId,

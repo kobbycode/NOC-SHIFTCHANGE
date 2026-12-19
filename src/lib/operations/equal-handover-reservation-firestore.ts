@@ -190,6 +190,7 @@ interface ProposalContext {
   outgoingShiftId: string;
   permanentPairId: string;
   outgoingTechnicianIds: readonly string[];
+  outgoingAdditionalTechnicianIds?: readonly string[];
   slotToken: string;
   generation: number;
 }
@@ -207,12 +208,14 @@ function buildProposal(
   kind: "initial" | "replace",
   bindingMaterial: string,
 ): Proposal {
+  const additional = [...(context.outgoingAdditionalTechnicianIds ?? [])];
   const material = canonical({
     namespace: `equal-handover-v2-${kind}`,
     binding: bindingMaterial,
     outgoingShiftId: context.outgoingShiftId,
     outgoingPermanentPairId: context.permanentPairId,
     outgoingTechnicianIds: [...context.outgoingTechnicianIds],
+    ...(additional.length > 0 ? { outgoingAdditionalTechnicianIds: additional } : {}),
     outgoingSlotToken: context.slotToken.toLowerCase(),
     outgoingGeneration: context.generation,
     incomingPermanentPairId: selected.incomingPermanentPairId,
@@ -227,6 +230,7 @@ function buildProposal(
     outgoingShiftId: context.outgoingShiftId,
     outgoingPermanentPairId: context.permanentPairId,
     outgoingTechnicianIds: [context.outgoingTechnicianIds[0]!, context.outgoingTechnicianIds[1]!],
+    ...(additional.length > 0 ? { outgoingAdditionalTechnicianIds: additional } : {}),
     outgoingSlotToken: context.slotToken,
     outgoingGeneration: context.generation,
     incomingShiftId: `shift_v2c_${digest.slice(0, 40)}`,
@@ -304,7 +308,10 @@ async function persist(
   identifier(input.outgoingShiftId);
   if (operation !== "initialize" && !expected) fail("Reservation binding evidence is required.", 400);
 
-  const { db, shifts, shiftMembers, operationalShiftControl, technicianSchedules, equalHandoversV2 } = getOperationalCollections();
+  const {
+    db, shifts, shiftMembers, shiftAttendance, shiftMemberAbsences,
+    operationalShiftControl, technicianSchedules, equalHandoversV2,
+  } = getOperationalCollections();
   const documentId = createEqualHandoverDocumentId(input.outgoingShiftId);
   const aggregateRef = equalHandoversV2.doc(documentId);
   const actorRef = db.collection("users").doc(input.actorUid);
@@ -351,6 +358,7 @@ async function persist(
     const members = await transaction.get(shiftMembers.where("shiftId", "==", input.outgoingShiftId));
     const current = new Set<string>();
     const primary: string[] = [];
+    const additionalMembers: string[] = [];
     for (const document of members.docs) {
       const member = document.data();
       identifier(member.technicianId, 128);
@@ -363,11 +371,13 @@ async function persist(
         if (current.has(member.technicianId)) fail("Duplicate outgoing membership.");
         current.add(member.technicianId);
         if (member.role === "primary") primary.push(member.technicianId);
+        else if (!outgoingIds.includes(member.technicianId)) additionalMembers.push(member.technicianId);
       }
     }
     if (primary.length !== 2 || !outgoingIds.every((uid) => primary.includes(uid))) {
       fail("Outgoing primary memberships are inconsistent.");
     }
+    additionalMembers.sort();
 
     // Legacy v1 evidence gates (§7): cancelled v1 without guard evidence or
     // any live/completed legacy aggregate blocks v2 until administrator review.
@@ -417,10 +427,33 @@ async function persist(
       }
       for (const uid of incomingIds) await requireEligibleTechnician(transaction, uid);
 
+      // Snapshot the eligible standing additional outgoing technicians at the
+      // moment the formal handover's participant list is established. Only
+      // assigned, currently on-duty (joined attendance) and non-absent members
+      // are included; later standing-roster or absence changes never mutate
+      // this frozen participant snapshot.
+      const eligibleAdditionalIds: string[] = [];
+      for (const uid of additionalMembers) {
+        if (uid === input.actorUid || !outgoingIds.includes(uid)) continue;
+        const [attendanceSnapshot, absenceSnapshot] = await Promise.all([
+          transaction.get(shiftAttendance.doc(`${input.outgoingShiftId}_${uid}`)),
+          transaction.get(shiftMemberAbsences.doc(`${input.outgoingShiftId}_${uid}`)),
+        ]);
+        const attendance = attendanceSnapshot.data();
+        const absence = absenceSnapshot.data();
+        const attendanceValid = attendanceSnapshot.exists && attendance?.shiftId === input.outgoingShiftId &&
+          attendance?.technicianId === uid &&
+          ["present", "late"].includes(String(attendance?.status));
+        const absent = absenceSnapshot.exists && absence?.status === "active";
+        if (attendanceValid && !absent) eligibleAdditionalIds.push(uid);
+      }
+
       if (operation === "initialize") {
         proposal = buildProposal(
           { outgoingShiftId: input.outgoingShiftId, permanentPairId: shift.permanentPairId,
-            outgoingTechnicianIds: outgoingIds, slotToken: control.slotToken, generation: control.generation },
+            outgoingTechnicianIds: outgoingIds,
+            outgoingAdditionalTechnicianIds: eligibleAdditionalIds,
+            slotToken: control.slotToken, generation: control.generation },
           selected, incomingIds, "initial", selected.idempotencyKey!);
       } else {
         if (stored!.identity.outgoingPermanentPairId !== shift.permanentPairId ||
@@ -439,6 +472,7 @@ async function persist(
         proposal = buildProposal(
           { outgoingShiftId: input.outgoingShiftId, permanentPairId: stored!.identity.outgoingPermanentPairId,
             outgoingTechnicianIds: stored!.identity.outgoingTechnicianIds,
+            outgoingAdditionalTechnicianIds: eligibleAdditionalIds,
             slotToken: stored!.identity.outgoingSlotToken, generation: stored!.identity.outgoingGeneration },
           selected, incomingIds, "replace",
           canonical({ binding: expected, previousReservationId: stored!.reservation.handoverId,

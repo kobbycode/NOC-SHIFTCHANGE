@@ -594,7 +594,8 @@ function isAllowedParticipationAuthority(
   value: unknown,
 ): value is
   | "primary"
-  | "temporary_authorized" {
+  | "temporary_authorized"
+  | "standing_additional" {
   return Object.values(
     ATTENDANCE_PARTICIPATION_AUTHORITIES,
   ).some(
@@ -617,7 +618,8 @@ function isTechnicianCurrentShiftAttendance(
   expectedShiftId: string,
   expectedAuthority:
     | "primary"
-    | "temporary_authorized",
+    | "temporary_authorized"
+    | "standing_additional",
   expectedAuthorizationId:
     string | null,
 ): boolean {
@@ -760,7 +762,9 @@ function isTechnicianCurrentShift(
 
   if (
     participationAuthority ===
-      ATTENDANCE_PARTICIPATION_AUTHORITIES.PRIMARY
+      ATTENDANCE_PARTICIPATION_AUTHORITIES.PRIMARY ||
+    participationAuthority ===
+      ATTENDANCE_PARTICIPATION_AUTHORITIES.STANDING_ADDITIONAL
   ) {
     if (authorizationId !== null) {
       return false;
@@ -780,7 +784,19 @@ function isTechnicianCurrentShift(
       actualStart !== null ||
       attendance !== null ||
       joinedAt !== null ||
-      canJoin ||
+      canJoin
+    ) {
+      return false;
+    }
+
+    if (
+      participationAuthority ===
+        ATTENDANCE_PARTICIPATION_AUTHORITIES.STANDING_ADDITIONAL
+    ) {
+      if (canStart) {
+        return false;
+      }
+    } else if (
       canStart !==
         firstShiftBootstrapAvailable
     ) {
@@ -840,10 +856,24 @@ function isTechnicianCurrentShift(
     status ===
       SHIFT_STATUSES.ACTIVE
   ) {
+    if (canStart !== false) {
+      return false;
+    }
+
+    if (
+      participationAuthority ===
+        ATTENDANCE_PARTICIPATION_AUTHORITIES.STANDING_ADDITIONAL
+    ) {
+      // A standing additional member may be unable to join yet (absence or
+      // inactive schedule), but can never join after attendance exists.
+      return (
+        canJoin === false ||
+        attendance === null
+      );
+    }
+
     return (
-      canStart === false &&
-      canJoin ===
-        (attendance === null)
+      canJoin === (attendance === null)
     );
   }
 
@@ -960,17 +990,26 @@ function isTechnicianWriteAuthority(
             .FOUNDING_SHIFT_PARTICIPANT &&
         basis !==
           WRITE_AUTHORITY_BASES
-            .PERSONAL_HANDOVER_ACCEPTANCE
+            .PERSONAL_HANDOVER_ACCEPTANCE &&
+        basis !==
+          WRITE_AUTHORITY_BASES
+            .STANDING_ADDITIONAL_MORNING_PARTICIPANT
       )
     ) {
       return false;
     }
 
-    // The founding shift has no handover acceptance evidence by definition.
+    // Neither the founding shift nor a standing additional assignment has
+    // personal handover acceptance evidence.
     return (
-      basis !==
-        WRITE_AUTHORITY_BASES
-          .FOUNDING_SHIFT_PARTICIPANT ||
+      (
+        basis !==
+          WRITE_AUTHORITY_BASES
+            .FOUNDING_SHIFT_PARTICIPANT &&
+        basis !==
+          WRITE_AUTHORITY_BASES
+            .STANDING_ADDITIONAL_MORNING_PARTICIPANT
+      ) ||
       personallyAcceptedShiftId ===
         null
     );

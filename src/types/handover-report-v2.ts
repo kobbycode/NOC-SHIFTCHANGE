@@ -9,6 +9,7 @@ import type { ShiftOperationsView } from "./shift-operations";
 import type {
   EqualAbsenceType,
   EqualHandoverAbsence,
+  EqualHandoverParticipantRole,
   EqualHandoverPosition,
   EqualHandoverSide,
 } from "./equal-technician-handover";
@@ -57,6 +58,8 @@ export interface EqualHandoverReportV2Staff {
 export interface EqualHandoverReportV2Participant {
   position: EqualHandoverPosition;
   side: EqualHandoverSide;
+  /** Present on reports prepared after standing additional participants. */
+  role?: EqualHandoverParticipantRole;
   uid: string;
   name: string | null;
 }

@@ -4,6 +4,8 @@
 import { useEffect, useState, type FormEvent } from "react";
 
 import { useRouter } from "next/navigation";
+import Image from "next/image";
+import appIcon from "@/app/icon.svg";
 
 import {
   signInWithEmailAndPassword,
@@ -136,7 +138,11 @@ const dashboardPath = ROLE_HOME[userRole];
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[var(--background)] px-4 py-10 dark:bg-slate-950">
+    <main className="relative flex min-h-screen items-center justify-center bg-[var(--background)] px-4 pb-10 pt-24 dark:bg-slate-950">
+      <header className="absolute left-4 top-5 flex items-center gap-3 sm:left-8 sm:top-6">
+        <Image src={appIcon} alt="" width={40} height={40} priority />
+        <span className="text-xl font-bold tracking-tight text-[var(--foreground)]">Shift Change</span>
+      </header>
       <div className="grid w-full max-w-5xl grid-cols-1 items-center gap-6 lg:grid-cols-[1fr_minmax(0,28rem)_1fr] lg:gap-10">
         <div className="order-2 mx-auto grid w-full max-w-[13rem] grid-cols-2 justify-items-center gap-3 lg:order-1 lg:grid-cols-1 lg:max-w-none lg:gap-5">
           {BRAND_COLUMNS[0].map((station) => (
@@ -153,15 +159,9 @@ const dashboardPath = ROLE_HOME[userRole];
         <div className="order-1 mx-auto w-full max-w-md rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-8 shadow-xl dark:border-slate-800 dark:bg-slate-900 lg:order-2 lg:max-w-none">
 
           <div className="mb-8 text-center">
-            <h1 className="text-3xl font-bold text-slate-900 dark:text-white">
-              ShiftChange 2.0
+            <h1 className="text-2xl font-bold text-[var(--foreground)]">
+              {addingAccount ? "Add another account" : "Sign in to your account"}
             </h1>
-
-            <p className="mt-2 text-sm text-[var(--muted)] dark:text-slate-400">
-              {addingAccount
-                ? "Add another account to this device"
-                : "Sign in to your account"}
-            </p>
           </div>
 
           <form

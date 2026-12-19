@@ -29,7 +29,7 @@ export async function readOperationStations(transaction: Transaction) {
 
 export async function requireOperationsScope(transaction: Transaction, actor: AppUser, shiftId: string, write: boolean) {
   operationIdentifier(shiftId); operationIdentifier(actor.uid);
-  const { db, shifts, operationalShiftControl, technicianPairs, technicianPairMemberships, nextShiftAuthorizations, shiftAttendance } = getOperationalCollections();
+  const { db, shifts, operationalShiftControl, technicianPairs, technicianPairMemberships, nextShiftAuthorizations, shiftAttendance, shiftMembers, shiftMemberAbsences, technicianSchedules } = getOperationalCollections();
   const [profileDoc, shiftDoc] = await Promise.all([transaction.get(db.collection("users").doc(actor.uid)), transaction.get(shifts.doc(shiftId))]);
   const profile = profileDoc.data(), shift = shiftDoc.data();
   if (!profileDoc.exists || !profile || profile.role !== actor.role || profile.status !== "active" || profile.mustChangePassword !== false || profile.statusOperation != null) {
@@ -47,14 +47,19 @@ export async function requireOperationsScope(transaction: Transaction, actor: Ap
   const pairDoc = await transaction.get(technicianPairs.doc(shift.permanentPairId));
   const ids = readActivePermanentPairTechnicianIds(pairDoc.data(),shift.permanentPairId);
   const authorizationId = createNextShiftAuthorizationDocumentId(shift.permanentPairId,control.generation,control.slotToken);
-  const [first,second,authorization,attendance,bootstrapEvidence] = await Promise.all([
+  const [first,second,authorization,attendance,shiftMember,shiftMemberAbsence,technicianSchedule,bootstrapEvidence] = await Promise.all([
     transaction.get(technicianPairMemberships.doc(ids[0])), transaction.get(technicianPairMemberships.doc(ids[1])),
     transaction.get(nextShiftAuthorizations.doc(authorizationId)), transaction.get(shiftAttendance.doc(`${shiftId}_${actor.uid}`)),
+    transaction.get(shiftMembers.doc(`${shiftId}_${actor.uid}`)), transaction.get(shiftMemberAbsences.doc(`${shiftId}_${actor.uid}`)),
+    transaction.get(technicianSchedules.doc(actor.uid)),
     readFirstShiftBootstrapEvidenceInTransaction(transaction, shifts),
   ]);
   const current = resolveTechnicianCurrentShift({technicianUid: actor.uid, control, shift, permanentPair: pairDoc.data(),
     pairMemberships: [first.data() ?? null, second.data() ?? null], authorizationDocumentId: authorization.exists ? authorization.id : null,
     authorization: authorization.data() ?? null, attendanceDocumentId: attendance.exists ? attendance.id : null, attendance: attendance.data() ?? null,
+    shiftMemberDocumentId: shiftMember.exists ? shiftMember.id : null, shiftMember: shiftMember.data() ?? null,
+    shiftMemberAbsenceDocumentId: shiftMemberAbsence.exists ? shiftMemberAbsence.id : null, shiftMemberAbsence: shiftMemberAbsence.data() ?? null,
+    technicianScheduleDocumentId: technicianSchedule.exists ? technicianSchedule.id : null, technicianSchedule: technicianSchedule.data() ?? null,
     firstShiftBootstrapAvailable: !bootstrapEvidence.hasActivatedShift });
   if (!current || current.id !== shiftId || !current.joinedAt || !current.attendance || current.attendance.clockOut !== null) {
     throw new ShiftOperationsError("Join your current shift before recording operations.",403);

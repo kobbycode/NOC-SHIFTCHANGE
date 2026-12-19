@@ -115,6 +115,16 @@ export function readAttendanceRecord(
 
   if (
     data.participationAuthority ===
+      ATTENDANCE_PARTICIPATION_AUTHORITIES.STANDING_ADDITIONAL &&
+    data.authorizationId !== null
+  ) {
+    throw new AttendanceReadDomainError(
+      "Standing-additional attendance cannot reference a temporary authorization.",
+    );
+  }
+
+  if (
+    data.participationAuthority ===
       ATTENDANCE_PARTICIPATION_AUTHORITIES.TEMPORARY_AUTHORIZED &&
     data.authorizationId === null
   ) {

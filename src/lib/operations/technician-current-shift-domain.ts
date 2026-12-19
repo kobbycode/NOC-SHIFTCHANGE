@@ -97,6 +97,13 @@ export interface ResolveTechnicianCurrentShiftInput {
     string | null;
   attendance: unknown | null;
 
+  shiftMemberDocumentId?: string | null;
+  shiftMember?: unknown | null;
+  shiftMemberAbsenceDocumentId?: string | null;
+  shiftMemberAbsence?: unknown | null;
+  technicianScheduleDocumentId?: string | null;
+  technicianSchedule?: unknown | null;
+
   firstShiftBootstrapAvailable: boolean;
 }
 
@@ -168,7 +175,16 @@ export function resolveTechnicianCurrentShift(
       input.authorization !== null ||
       input.attendanceDocumentId !==
         null ||
-      input.attendance !== null
+      input.attendance !== null ||
+      input.shiftMemberDocumentId !=
+        null ||
+      input.shiftMember != null ||
+      input.shiftMemberAbsenceDocumentId !=
+        null ||
+      input.shiftMemberAbsence != null ||
+      input.technicianScheduleDocumentId !=
+        null ||
+      input.technicianSchedule != null
     ) {
       throw new TechnicianCurrentShiftDomainError(
         "A pending operational slot cannot expose a current technician shift.",
@@ -313,6 +329,13 @@ export function resolveTechnicianCurrentShift(
     }
   }
 
+  const shiftMember =
+    readCurrentShiftMemberContext(
+      input,
+      shift.id,
+      input.technicianUid,
+    );
+
   const isPrimary =
     shift.primaryTechnicianIds.includes(
       input.technicianUid,
@@ -324,9 +347,37 @@ export function resolveTechnicianCurrentShift(
       .authorizedTechnicianUid ===
       input.technicianUid;
 
+  if (shiftMember) {
+    if (
+      shiftMember.role === "primary" &&
+      !isPrimary
+    ) {
+      throw new TechnicianCurrentShiftDomainError(
+        "The current shift membership does not match the shift's primary technicians.",
+      );
+    }
+
+    if (
+      isPrimary &&
+      shiftMember.role !== "primary"
+    ) {
+      throw new TechnicianCurrentShiftDomainError(
+        "The current shift membership does not match the shift's primary technicians.",
+      );
+    }
+  }
+
+  const isStandingAdditional =
+    !isPrimary &&
+    !isTemporaryAuthorized &&
+    shiftMember !== null &&
+    shiftMember.role === "additional" &&
+    shiftMember.leftAt === null;
+
   if (
     !isPrimary &&
-    !isTemporaryAuthorized
+    !isTemporaryAuthorized &&
+    !isStandingAdditional
   ) {
     if (
       input.attendanceDocumentId !==
@@ -350,14 +401,26 @@ export function resolveTechnicianCurrentShift(
     );
   }
 
+  const standingAdditional =
+    isStandingAdditional
+      ? readStandingAdditionalContext(
+          input,
+          shift.id,
+          input.technicianUid,
+        )
+      : null;
+
   const participationAuthority:
     AttendanceParticipationAuthority =
       isPrimary
         ? "primary"
-        : "temporary_authorized";
+        : isTemporaryAuthorized
+          ? "temporary_authorized"
+          : "standing_additional";
 
   const authorizationId =
-    isPrimary
+    isPrimary ||
+    isStandingAdditional
       ? null
       : authorization!.id;
 
@@ -419,6 +482,17 @@ export function resolveTechnicianCurrentShift(
         "A scheduled shift cannot already contain technician attendance.",
       );
     }
+
+    if (
+      isStandingAdditional &&
+      shiftMember !== null &&
+      Date.parse(attendance.recordedAt) <
+        Date.parse(shiftMember.joinedAt)
+    ) {
+      throw new TechnicianCurrentShiftDomainError(
+        "Standing-additional attendance cannot precede the technician's shift membership.",
+      );
+    }
   }
 
   return {
@@ -461,9 +535,341 @@ export function resolveTechnicianCurrentShift(
       input.firstShiftBootstrapAvailable === true,
 
     canJoin:
-      isPrimary && shift.status === "active" &&
-      attendance === null,
+      isPrimary
+        ? shift.status === "active" &&
+          attendance === null
+        : isTemporaryAuthorized
+          ? false
+          : shift.status === "active" &&
+            attendance === null &&
+            standingAdditional?.absenceStatus !==
+              "active" &&
+            standingAdditional?.hasActiveSchedule ===
+              true,
   };
+}
+
+interface CurrentShiftMemberContext {
+  role: "primary" | "additional";
+  joinedAt: string;
+  leftAt: string | null;
+}
+
+interface StandingAdditionalContext {
+  absenceStatus:
+    | "active"
+    | "cleared"
+    | null;
+  hasActiveSchedule: boolean;
+}
+
+function readCurrentShiftMemberContext(
+  input: ResolveTechnicianCurrentShiftInput,
+  shiftId: string,
+  technicianUid: string,
+): CurrentShiftMemberContext | null {
+  const documentId =
+    input.shiftMemberDocumentId ??
+    null;
+  const value =
+    input.shiftMember ??
+    null;
+
+  if (
+    documentId === null &&
+    value === null
+  ) {
+    return null;
+  }
+
+  if (
+    documentId === null ||
+    value === null
+  ) {
+    throw new TechnicianCurrentShiftDomainError(
+      "The current shift membership context is incomplete.",
+    );
+  }
+
+  if (
+    documentId !==
+      `${shiftId}_${technicianUid}`
+  ) {
+    throw new TechnicianCurrentShiftDomainError(
+      "The current shift membership record does not match the acting technician.",
+    );
+  }
+
+  if (
+    typeof value !== "object" ||
+    Array.isArray(value)
+  ) {
+    throw new TechnicianCurrentShiftDomainError(
+      "The current shift membership record is malformed.",
+    );
+  }
+
+  const member =
+    value as Record<
+      string,
+      unknown
+    >;
+
+  const role =
+    member.role;
+  const joinedAt =
+    member.joinedAt;
+  const leftAt =
+    member.leftAt;
+
+  if (
+    member.id !== documentId ||
+    member.shiftId !== shiftId ||
+    member.technicianId !==
+      technicianUid ||
+    (
+      role !== "primary" &&
+      role !== "additional"
+    ) ||
+    !isCanonicalTimestamp(joinedAt) ||
+    !(
+      leftAt === null ||
+      (
+        isCanonicalTimestamp(leftAt) &&
+        Date.parse(leftAt) >=
+          Date.parse(joinedAt)
+      )
+    )
+  ) {
+    throw new TechnicianCurrentShiftDomainError(
+      "The current shift membership record is inconsistent.",
+    );
+  }
+
+  return {
+    role,
+    joinedAt,
+    leftAt,
+  };
+}
+
+function readStandingAdditionalContext(
+  input: ResolveTechnicianCurrentShiftInput,
+  shiftId: string,
+  technicianUid: string,
+): StandingAdditionalContext {
+  return {
+    absenceStatus:
+      readShiftMemberAbsenceStatus(
+        input,
+        shiftId,
+        technicianUid,
+      ),
+    hasActiveSchedule:
+      hasActiveShiftSchedule(
+        input,
+        shiftId,
+        technicianUid,
+      ),
+  };
+}
+
+function readShiftMemberAbsenceStatus(
+  input: ResolveTechnicianCurrentShiftInput,
+  shiftId: string,
+  technicianUid: string,
+): "active" | "cleared" | null {
+  const documentId =
+    input.shiftMemberAbsenceDocumentId ??
+    null;
+  const value =
+    input.shiftMemberAbsence ??
+    null;
+
+  if (
+    documentId === null &&
+    value === null
+  ) {
+    return null;
+  }
+
+  if (
+    documentId === null ||
+    value === null
+  ) {
+    throw new TechnicianCurrentShiftDomainError(
+      "The shift absence context is incomplete.",
+    );
+  }
+
+  if (
+    documentId !==
+      `${shiftId}_${technicianUid}`
+  ) {
+    throw new TechnicianCurrentShiftDomainError(
+      "The shift absence record does not match the acting technician.",
+    );
+  }
+
+  if (
+    typeof value !== "object" ||
+    Array.isArray(value)
+  ) {
+    throw new TechnicianCurrentShiftDomainError(
+      "The shift absence record is malformed.",
+    );
+  }
+
+  const absence =
+    value as Record<
+      string,
+      unknown
+    >;
+
+  const status =
+    absence.status;
+
+  if (
+    absence.shiftId !== shiftId ||
+    absence.technicianUid !==
+      technicianUid ||
+    (
+      status !== "active" &&
+      status !== "cleared"
+    )
+  ) {
+    throw new TechnicianCurrentShiftDomainError(
+      "The shift absence record is inconsistent.",
+    );
+  }
+
+  return status;
+}
+
+function hasActiveShiftSchedule(
+  input: ResolveTechnicianCurrentShiftInput,
+  shiftId: string,
+  technicianUid: string,
+): boolean {
+  const documentId =
+    input.technicianScheduleDocumentId ??
+    null;
+  const value =
+    input.technicianSchedule ??
+    null;
+
+  if (
+    documentId === null &&
+    value === null
+  ) {
+    return false;
+  }
+
+  if (
+    documentId === null ||
+    value === null
+  ) {
+    throw new TechnicianCurrentShiftDomainError(
+      "The technician scheduling context is incomplete.",
+    );
+  }
+
+  if (
+    documentId !== technicianUid
+  ) {
+    throw new TechnicianCurrentShiftDomainError(
+      "The technician scheduling record does not match the acting technician.",
+    );
+  }
+
+  if (
+    typeof value !== "object" ||
+    Array.isArray(value)
+  ) {
+    throw new TechnicianCurrentShiftDomainError(
+      "The technician scheduling record is malformed.",
+    );
+  }
+
+  const schedule =
+    value as Record<
+      string,
+      unknown
+    >;
+
+  if (
+    schedule.technicianUid !==
+      technicianUid ||
+    !Array.isArray(schedule.entries)
+  ) {
+    throw new TechnicianCurrentShiftDomainError(
+      "The technician scheduling record is malformed.",
+    );
+  }
+
+  const entries =
+    schedule.entries as unknown[];
+  const seenShiftIds =
+    new Set<string>();
+
+  for (const entry of entries) {
+    if (
+      !entry ||
+      typeof entry !== "object" ||
+      Array.isArray(entry)
+    ) {
+      throw new TechnicianCurrentShiftDomainError(
+        "The technician scheduling record is malformed.",
+      );
+    }
+
+    const record =
+      entry as Record<
+        string,
+        unknown
+      >;
+
+    if (
+      !isValidIdentifier(
+        record.shiftId,
+        512,
+      ) ||
+      typeof record.scheduledStart !==
+        "string" ||
+      typeof record.scheduledEnd !==
+        "string" ||
+      (
+        record.status !==
+          "scheduled" &&
+        record.status !== "active" &&
+        record.status !==
+          "handover_pending"
+      ) ||
+      seenShiftIds.has(record.shiftId)
+    ) {
+      throw new TechnicianCurrentShiftDomainError(
+        "The technician scheduling record is malformed.",
+      );
+    }
+
+    seenShiftIds.add(record.shiftId);
+  }
+
+  const matches = entries.filter(
+    (entry) =>
+      (entry as Record<string, unknown>)
+        .shiftId === shiftId,
+  );
+
+  return (
+    matches.length === 1 &&
+    (
+      matches[0] as Record<
+        string,
+        unknown
+      >
+    ).status === "active"
+  );
 }
 
 function readCurrentShift(

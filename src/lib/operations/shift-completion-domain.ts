@@ -280,6 +280,22 @@ export function validateShiftCompletionAttendance(
           "Temporary attendance is inconsistent with the shift's authorization and roster."
         );
       }
+    } else if (
+      attendance.participationAuthority ===
+      ATTENDANCE_PARTICIPATION_AUTHORITIES.STANDING_ADDITIONAL
+    ) {
+      if (
+        member.role !==
+          SHIFT_MEMBER_ROLES.ADDITIONAL ||
+        primaryTechnicianIds.includes(
+          attendance.technicianId
+        ) ||
+        attendance.authorizationId !== null
+      ) {
+        throw new ShiftCompletionDomainError(
+          "Standing-additional attendance is inconsistent with the shift roster."
+        );
+      }
     } else {
       throw new ShiftCompletionDomainError(
         "The shift contains unsupported attendance authority."
@@ -299,63 +315,41 @@ export function validateShiftCompletionAttendance(
         SHIFT_MEMBER_ROLES.ADDITIONAL
     );
 
-  if (!authorization) {
-    if (additionalMembers.length !== 0) {
-      throw new ShiftCompletionDomainError(
-        "An additional shift member exists without temporary authorization."
-      );
-    }
-  } else {
-    if (additionalMembers.length > 1) {
-      throw new ShiftCompletionDomainError(
-        "The shift contains multiple temporary technician memberships."
-      );
-    }
-
-    const temporaryMember =
-      memberByTechnicianId.get(
-        authorization.authorizedTechnicianUid
-      );
-
-    const temporaryAttendance =
+  for (const additionalMember of
+    additionalMembers) {
+    const memberAttendance =
       attendanceByTechnicianId.get(
-        authorization.authorizedTechnicianUid
+        additionalMember.technicianId
       );
+    const isTemporaryMember =
+      authorization !== null &&
+      additionalMember.technicianId ===
+        authorization.authorizedTechnicianUid;
 
-    if (temporaryMember) {
-      if (
-        temporaryMember.role !==
-          SHIFT_MEMBER_ROLES.ADDITIONAL
-      ) {
-        throw new ShiftCompletionDomainError(
-          "The temporarily authorized technician cannot be a primary shift member."
-        );
-      }
+    if (!memberAttendance) {
+      throw new ShiftCompletionDomainError(
+        isTemporaryMember
+          ? "The temporary technician's joined membership is missing authoritative attendance."
+          : authorization === null
+            ? "An additional shift member exists without temporary authorization."
+            : "An additional shift member is missing authoritative attendance."
+      );
+    }
 
-      if (!temporaryAttendance) {
-        throw new ShiftCompletionDomainError(
-          "The temporary technician's joined membership is missing authoritative attendance."
-        );
-      }
+    const expectedAuthority =
+      isTemporaryMember
+        ? ATTENDANCE_PARTICIPATION_AUTHORITIES.TEMPORARY_AUTHORIZED
+        : ATTENDANCE_PARTICIPATION_AUTHORITIES.STANDING_ADDITIONAL;
 
-      if (
-        additionalMembers.length !== 1 ||
-        additionalMembers[0].technicianId !==
-          authorization.authorizedTechnicianUid
-      ) {
-        throw new ShiftCompletionDomainError(
-          "The temporary technician membership is inconsistent with its authorization."
-        );
-      }
-    } else {
-      if (
-        temporaryAttendance ||
-        additionalMembers.length !== 0
-      ) {
-        throw new ShiftCompletionDomainError(
-          "Temporary participation state is incomplete or inconsistent."
-        );
-      }
+    if (
+      memberAttendance.participationAuthority !==
+      expectedAuthority
+    ) {
+      throw new ShiftCompletionDomainError(
+        isTemporaryMember
+          ? "The temporary technician's joined membership is missing authoritative attendance."
+          : "Standing-additional attendance is inconsistent with the shift roster."
+      );
     }
   }
 
@@ -506,10 +500,12 @@ function validateAttendanceRecord(
     ![
       ATTENDANCE_PARTICIPATION_AUTHORITIES.PRIMARY,
       ATTENDANCE_PARTICIPATION_AUTHORITIES.TEMPORARY_AUTHORIZED,
+      ATTENDANCE_PARTICIPATION_AUTHORITIES.STANDING_ADDITIONAL,
     ].includes(
       attendance.participationAuthority as
         | typeof ATTENDANCE_PARTICIPATION_AUTHORITIES.PRIMARY
         | typeof ATTENDANCE_PARTICIPATION_AUTHORITIES.TEMPORARY_AUTHORIZED
+        | typeof ATTENDANCE_PARTICIPATION_AUTHORITIES.STANDING_ADDITIONAL
     )
   ) {
     throw new ShiftCompletionDomainError(
@@ -524,6 +520,15 @@ function validateAttendanceRecord(
     if (attendance.authorizationId !== null) {
       throw new ShiftCompletionDomainError(
         "Primary attendance cannot contain temporary authorization."
+      );
+    }
+  } else if (
+    attendance.participationAuthority ===
+      ATTENDANCE_PARTICIPATION_AUTHORITIES.STANDING_ADDITIONAL
+  ) {
+    if (attendance.authorizationId !== null) {
+      throw new ShiftCompletionDomainError(
+        "Standing-additional attendance cannot contain temporary authorization."
       );
     }
   } else if (

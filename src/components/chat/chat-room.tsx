@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Fragment,
   useCallback,
   useEffect,
   useRef,
@@ -14,20 +15,16 @@ import { FormGuide } from "@/components/ui/form-guide";
 import {
   Callout,
   EmptyState,
-  Panel,
   Pill,
   fieldClass,
-  labelClass,
+  panel,
   primaryButton,
   secondaryButton,
 } from "@/components/ui/primitives";
 
-import {
-  toneClasses,
-  type Tone,
-} from "@/components/ui/tones";
+import { toneClasses, type Tone } from "@/components/ui/tones";
 
-import { formatDateTime } from "@/lib/format";
+import { formatDate } from "@/lib/format";
 
 import { CHAT_READ_EVENT } from "@/lib/chat/read-events";
 
@@ -40,11 +37,40 @@ import {
 
 const POLL_INTERVAL_MS = 5000;
 
+/** Messages from the same author inside this window continue one bubble group. */
+const GROUP_WINDOW_MS = 5 * 60 * 1000;
+
 const ROLE_TONES: Record<ChatViewer["role"], Tone> = {
   admin: "danger",
   supervisor: "warning",
   technician: "info",
 };
+
+const accraClock = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Africa/Accra",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
+function messageTime(value: string | null): string {
+  if (!value) return "";
+
+  const milliseconds = Date.parse(value);
+
+  return Number.isFinite(milliseconds) ? accraClock.format(new Date(milliseconds)) : "";
+}
+
+function timestampOf(message: ChatMessage): number {
+  if (!message.createdAt) return 0;
+
+  const milliseconds = Date.parse(message.createdAt);
+
+  return Number.isFinite(milliseconds) ? milliseconds : 0;
+}
+
+function dayKey(message: ChatMessage): string {
+  return message.createdAt ? formatDate(message.createdAt) : "Undated";
+}
 
 function initials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -55,6 +81,14 @@ function initials(name: string): string {
   const last = parts.length > 1 ? parts[parts.length - 1]?.charAt(0) ?? "" : "";
 
   return `${first}${last}`.toUpperCase();
+}
+
+function continuesGroup(message: ChatMessage, previous: ChatMessage | undefined): boolean {
+  if (!previous) return false;
+  if (previous.authorUid !== message.authorUid) return false;
+  if (dayKey(previous) !== dayKey(message)) return false;
+
+  return timestampOf(message) - timestampOf(previous) <= GROUP_WINDOW_MS;
 }
 
 export function ChatRoom({
@@ -265,12 +299,17 @@ export function ChatRoom({
         </Callout>
       )}
 
-      <Panel
-        marker="info"
-        title="Conversation"
-        description="Newest activity appears at the bottom. The latest 100 messages are kept in view."
-        count={messages.length}
-        actions={
+      <section className={panel} aria-label="Central chat">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] px-4 py-3">
+          <div>
+            <h2 className="text-base font-semibold">Conversation</h2>
+            <p className="text-xs text-[var(--muted)]">
+              All ShiftChange members · {messages.length}{" "}
+              {messages.length === 1 ? "message" : "messages"} · refreshes every
+              five seconds
+            </p>
+          </div>
+
           <button
             type="button"
             className={secondaryButton}
@@ -280,64 +319,103 @@ export function ChatRoom({
           >
             Refresh
           </button>
-        }
-      >
+        </div>
+
         <div
           ref={listRef}
           role="log"
           aria-live="polite"
           aria-label="Chat messages"
           onScroll={handleListScroll}
-          className="max-h-[30rem] space-y-3 overflow-y-auto pr-1"
+          className="flex max-h-[34rem] min-h-[22rem] flex-col gap-1 overflow-y-auto bg-[var(--elevated)]/40 px-3 py-4 sm:px-5"
         >
           {messages.length === 0 ? (
-            <EmptyState
-              title="No messages yet"
-              tone="info"
-            >
+            <EmptyState title="No messages yet" tone="info">
               Start the conversation. Say who you are, which shift you are on,
               and anything the next person should know.
             </EmptyState>
           ) : (
-            messages.map((message) => {
-              const tone = ROLE_TONES[message.authorRole];
+            messages.map((message, index) => {
+              const previous = messages[index - 1];
               const mine = message.authorUid === viewer.uid;
+              const tone = ROLE_TONES[message.authorRole];
+              const firstInGroup = !continuesGroup(message, previous);
+              const newDay = !previous || dayKey(previous) !== dayKey(message);
+              const time = messageTime(message.createdAt);
 
               return (
-                <article
-                  key={message.id}
-                  className="border border-[var(--border)] bg-[var(--surface)] p-3"
-                >
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span
-                      aria-hidden
-                      className={`flex size-8 shrink-0 items-center justify-center text-xs font-bold ${toneClasses[tone]}`}
+                <Fragment key={message.id}>
+                  {newDay && (
+                    <div className="my-3 flex items-center gap-3" role="separator">
+                      <span className="h-px flex-1 bg-[var(--border)]" />
+                      <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--muted)]">
+                        {message.createdAt ? formatDate(message.createdAt) : "Undated"}
+                      </span>
+                      <span className="h-px flex-1 bg-[var(--border)]" />
+                    </div>
+                  )}
+
+                  <article
+                    className={`flex gap-2 ${mine ? "flex-row-reverse" : "flex-row"} ${
+                      firstInGroup ? "mt-3" : "mt-0.5"
+                    }`}
+                  >
+                    <div className="w-8 shrink-0">
+                      {firstInGroup ? (
+                        <span
+                          aria-hidden
+                          title={message.authorName}
+                          className={`flex size-8 items-center justify-center text-xs font-bold ${toneClasses[tone]}`}
+                        >
+                          {initials(message.authorName)}
+                        </span>
+                      ) : null}
+                    </div>
+
+                    <div
+                      className={`flex min-w-0 max-w-[85%] flex-col sm:max-w-[70%] ${
+                        mine ? "items-end" : "items-start"
+                      }`}
                     >
-                      {initials(message.authorName)}
-                    </span>
+                      {firstInGroup && (
+                        <div
+                          className={`mb-1 flex flex-wrap items-center gap-1.5 ${
+                            mine ? "justify-end" : ""
+                          }`}
+                        >
+                          <span className="text-xs font-semibold">
+                            {mine ? "You" : message.authorName}
+                          </span>
+                          <Pill tone={tone}>{chatRoleLabel(message.authorRole)}</Pill>
+                        </div>
+                      )}
 
-                    <p className="text-sm font-semibold">
-                      {message.authorName}
-                    </p>
+                      <div
+                        className={
+                          mine
+                            ? "border border-[var(--accent)] bg-[var(--accent)] px-3 py-2 text-[var(--accent-foreground)]"
+                            : "border border-[var(--border)] bg-[var(--surface)] px-3 py-2"
+                        }
+                      >
+                        <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">
+                          {message.text}
+                        </p>
 
-                    <Pill tone={tone}>
-                      {chatRoleLabel(message.authorRole)}
-                    </Pill>
-
-                    {mine && <Pill tone="neutral">You</Pill>}
-
-                    <time
-                      dateTime={message.createdAt ?? undefined}
-                      className="ml-auto text-xs text-[var(--muted)]"
-                    >
-                      {formatDateTime(message.createdAt)}
-                    </time>
-                  </div>
-
-                  <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-relaxed">
-                    {message.text}
-                  </p>
-                </article>
+                        {time && (
+                          <p
+                            className={`mt-1 text-right text-[10px] tabular-nums ${
+                              mine
+                                ? "text-[var(--accent-foreground)]/70"
+                                : "text-[var(--muted)]"
+                            }`}
+                          >
+                            <time dateTime={message.createdAt ?? undefined}>{time}</time>
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  </article>
+                </Fragment>
               );
             })
           )}
@@ -345,40 +423,49 @@ export function ChatRoom({
 
         <form
           onSubmit={send}
-          className="mt-4 space-y-2 border-t border-[var(--border)] pt-4"
+          className="border-t border-[var(--border)] bg-[var(--surface)] p-3 sm:p-4"
         >
-          <label className={labelClass} htmlFor="chat-draft">
+          <label className="sr-only" htmlFor="chat-draft">
             Message
           </label>
 
-          <textarea
-            id="chat-draft"
-            value={draft}
-            onChange={(event) => setDraft(event.target.value)}
-            onKeyDown={handleComposeKeyDown}
-            rows={3}
-            maxLength={CHAT_MESSAGE_MAX_LENGTH}
-            disabled={sending}
-            placeholder="Write to the team…"
-            className={`${fieldClass} resize-y`}
-          />
-
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-xs text-[var(--muted)]">
-              {remaining} characters left · Enter sends, Shift+Enter adds a
-              line.
-            </p>
+          <div className="flex items-end gap-2">
+            <textarea
+              id="chat-draft"
+              value={draft}
+              onChange={(event) => setDraft(event.target.value)}
+              onKeyDown={handleComposeKeyDown}
+              rows={2}
+              maxLength={CHAT_MESSAGE_MAX_LENGTH}
+              disabled={sending}
+              placeholder="Write to the team…"
+              className={`${fieldClass} mt-0 min-h-11 flex-1 resize-y`}
+            />
 
             <button
               type="submit"
               className={primaryButton}
               disabled={sending || draft.trim().length === 0}
             >
-              {sending ? "Sending…" : "Send message"}
+              {sending ? "Sending…" : "Send"}
             </button>
           </div>
+
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs text-[var(--muted)]">
+              Enter sends · Shift+Enter adds a line
+            </p>
+
+            <p
+              className={`text-xs tabular-nums ${
+                remaining < 50 ? "font-semibold text-[var(--muted)]" : "text-[var(--muted)]"
+              }`}
+            >
+              {remaining} characters left
+            </p>
+          </div>
         </form>
-      </Panel>
+      </section>
     </div>
   );
 }

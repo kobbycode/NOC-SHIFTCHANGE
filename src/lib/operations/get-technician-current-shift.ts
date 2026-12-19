@@ -78,7 +78,10 @@ export async function getTechnicianCurrentShift(
   const {
     db,
     shifts,
+    shiftMembers,
+    shiftMemberAbsences,
     shiftAttendance,
+    technicianSchedules,
     technicianPairs,
     technicianPairMemberships,
     operationalShiftControl,
@@ -167,6 +170,16 @@ export async function getTechnicianCurrentShift(
         attendanceDocumentId:
           null,
         attendance: null,
+
+        shiftMemberDocumentId:
+          null,
+        shiftMember: null,
+        shiftMemberAbsenceDocumentId:
+          null,
+        shiftMemberAbsence: null,
+        technicianScheduleDocumentId:
+          null,
+        technicianSchedule: null,
 
         firstShiftBootstrapAvailable:
           false,
@@ -283,17 +296,38 @@ export async function getTechnicianCurrentShift(
       attendanceDocumentId,
     );
 
+  const shiftMemberRef =
+    shiftMembers.doc(
+      attendanceDocumentId,
+    );
+
+  const shiftMemberAbsenceRef =
+    shiftMemberAbsences.doc(
+      attendanceDocumentId,
+    );
+
+  const technicianScheduleRef =
+    technicianSchedules.doc(
+      actor.uid,
+    );
+
   const [
     firstMembershipSnapshot,
     secondMembershipSnapshot,
     authorizationSnapshot,
     attendanceSnapshot,
+    shiftMemberSnapshot,
+    shiftMemberAbsenceSnapshot,
+    technicianScheduleSnapshot,
     bootstrapEvidence,
   ] = await Promise.all([
     firstMembershipRef.get(),
     secondMembershipRef.get(),
     authorizationRef.get(),
     attendanceRef.get(),
+    shiftMemberRef.get(),
+    shiftMemberAbsenceRef.get(),
+    technicianScheduleRef.get(),
     readFirstShiftBootstrapEvidenceFromDatabase(
       shifts,
     ),
@@ -339,6 +373,36 @@ export async function getTechnicianCurrentShift(
       attendance:
         attendanceSnapshot.exists
           ? attendanceSnapshot.data()
+          : null,
+
+      shiftMemberDocumentId:
+        shiftMemberSnapshot.exists
+          ? shiftMemberSnapshot.id
+          : null,
+
+      shiftMember:
+        shiftMemberSnapshot.exists
+          ? shiftMemberSnapshot.data()
+          : null,
+
+      shiftMemberAbsenceDocumentId:
+        shiftMemberAbsenceSnapshot.exists
+          ? shiftMemberAbsenceSnapshot.id
+          : null,
+
+      shiftMemberAbsence:
+        shiftMemberAbsenceSnapshot.exists
+          ? shiftMemberAbsenceSnapshot.data()
+          : null,
+
+      technicianScheduleDocumentId:
+        technicianScheduleSnapshot.exists
+          ? technicianScheduleSnapshot.id
+          : null,
+
+      technicianSchedule:
+        technicianScheduleSnapshot.exists
+          ? technicianScheduleSnapshot.data()
           : null,
 
       firstShiftBootstrapAvailable:

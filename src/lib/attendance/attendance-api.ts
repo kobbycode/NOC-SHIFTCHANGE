@@ -132,8 +132,12 @@ function isAttendanceListItem(
   }
 
   if (
-    participationAuthority ===
-      ATTENDANCE_PARTICIPATION_AUTHORITIES.PRIMARY &&
+    (
+      participationAuthority ===
+        ATTENDANCE_PARTICIPATION_AUTHORITIES.PRIMARY ||
+      participationAuthority ===
+        ATTENDANCE_PARTICIPATION_AUTHORITIES.STANDING_ADDITIONAL
+    ) &&
     authorizationId !== null
   ) {
     return false;

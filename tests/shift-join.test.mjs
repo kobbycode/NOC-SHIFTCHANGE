@@ -22,6 +22,7 @@ const statusValues = {
 const attendanceAuthorities = {
   PRIMARY: "primary",
   TEMPORARY_AUTHORIZED: "temporary_authorized",
+  STANDING_ADDITIONAL: "standing_additional",
 };
 const attendanceStatuses = { PRESENT: "present" };
 
@@ -531,6 +532,11 @@ test("join service is the only attendance writer and commits branch state atomic
   assert.match(source, /if \(attendanceSnapshot\.exists\)/);
   assert.match(source, /transaction\.create\(\s*attendanceRef/);
   assert.match(source, /action: "SHIFT_TECHNICIAN_JOINED"/);
+  assert.match(
+    source,
+    /membershipAuthorization\.shiftId === shiftId[\s\S]*?membershipAuthorization\.authorizedTechnicianUid === actorUid/
+  );
+  assert.match(source, /cannot join as a standing additional technician/);
   assert.match(source, /transaction\.create\(\s*memberRef/);
   assert.match(source, /transaction\.set\(\s*scheduleRef/);
   assert.match(route, /actor\.role !== "technician"/);

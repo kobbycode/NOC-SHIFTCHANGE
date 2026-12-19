@@ -1,0 +1,27 @@
+﻿
+> shiftchange-v2@0.1.0 test:account-vault
+> node --import tsx --conditions=react-server --test tests/account-vault.test.mjs
+
+Γ£ö a missing, malformed or unknown-version index degrades to an empty vault (5.2497ms)
+Γ£ö index parsing drops duplicate slots, duplicate uids, bad roles and unknown active slots (0.5122ms)
+Γ£ö index parsing never exposes more than the device ceiling (0.3717ms)
+Γ£ö the first sign-in takes slot a1 and needs no parked cookie (0.941ms)
+Γ£ö a second sign-in parks the console holder instead of losing them (0.5011ms)
+Γ£ö re-authenticating the active account replaces its session without a parked copy (0.7948ms)
+Γ£ö re-authenticating a parked account moves it back to the console and retires its old parked session (0.4562ms)
+Γ£ö the device ceiling refuses a fifth account and leaves the vault untouched (1.1388ms)
+Γ£ö stale index entries without a session never occupy a slot (0.5632ms)
+Γ£ö acceptance parks the console actor, activates the incoming technician and removes revoked accounts (0.6779ms)
+Γ£ö switching swaps the cookies without minting or re-entering a password (0.3988ms)
+Γ£ö switching to an unknown slot fails closed (0.2588ms)
+Γ£ö signing out of one account promotes the next live account (0.3461ms)
+Γ£ö signing out the last account clears the index instead of leaving ghosts (0.1935ms)
+Γ£ö signing out of all accounts removes every session on the device (0.2485ms)
+Γä╣ tests 15
+Γä╣ suites 0
+Γä╣ pass 15
+Γä╣ fail 0
+Γä╣ cancelled 0
+Γä╣ skipped 0
+Γä╣ todo 0
+Γä╣ duration_ms 1856.1186

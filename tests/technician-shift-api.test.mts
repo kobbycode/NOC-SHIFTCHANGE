@@ -740,6 +740,180 @@ test(
 );
 
 test(
+  "accepts a standing additional technician current shift and write authority",
+  { concurrency: false },
+  async () => {
+    await withFetch(
+      async () =>
+        jsonResponse({
+          success: true,
+          currentShift:
+            validCurrentShift({
+              participationAuthority:
+                "standing_additional",
+              authorizationId: null,
+              attendance: null,
+              joinedAt: null,
+              canStart: false,
+              canJoin: true,
+            }),
+          writeAuthority:
+            writableWriteAuthority({
+              basis:
+                "standing_additional_morning_participant",
+              personallyAcceptedShiftId: null,
+            }),
+        }),
+      async () => {
+        const snapshot =
+          await getTechnicianCurrentShift();
+
+        assert.equal(
+          snapshot.currentShift
+            ?.participationAuthority,
+          "standing_additional",
+        );
+        assert.equal(
+          snapshot.writeAuthority.basis,
+          "standing_additional_morning_participant",
+        );
+        assert.equal(
+          snapshot.writeAuthority.mayWrite,
+          true,
+        );
+      },
+    );
+  },
+);
+
+test(
+  "accepts a joined standing additional technician attendance",
+  { concurrency: false },
+  async () => {
+    await withFetch(
+      async () =>
+        jsonResponse({
+          success: true,
+          currentShift:
+            validCurrentShift({
+              participationAuthority:
+                "standing_additional",
+              authorizationId: null,
+              attendance:
+                validAttendance({
+                  participationAuthority:
+                    "standing_additional",
+                }),
+              joinedAt: RECORDED_AT,
+              canStart: false,
+              canJoin: false,
+            }),
+          writeAuthority:
+            writableWriteAuthority({
+              basis:
+                "standing_additional_morning_participant",
+              personallyAcceptedShiftId: null,
+            }),
+        }),
+      async () => {
+        const snapshot =
+          await getTechnicianCurrentShift();
+
+        assert.equal(
+          snapshot.currentShift
+            ?.attendance
+            ?.participationAuthority,
+          "standing_additional",
+        );
+        assert.equal(
+          snapshot.currentShift?.canJoin,
+          false,
+        );
+      },
+    );
+  },
+);
+
+test(
+  "rejects standing-additional authority that claims a personal acceptance",
+  { concurrency: false },
+  async () => {
+    await withFetch(
+      async () =>
+        jsonResponse({
+          success: true,
+          currentShift:
+            validCurrentShift({
+              participationAuthority:
+                "standing_additional",
+              canJoin: false,
+            }),
+          writeAuthority:
+            writableWriteAuthority({
+              basis:
+                "standing_additional_morning_participant",
+              personallyAcceptedShiftId:
+                SHIFT_ID,
+            }),
+        }),
+      async () => {
+        await assert.rejects(
+          () =>
+            getTechnicianCurrentShift(),
+          isShiftApiError(
+            200,
+            "The technician current-shift response is invalid.",
+          ),
+        );
+      },
+    );
+  },
+);
+
+test(
+  "rejects standing-additional attendance that references a temporary authorization",
+  { concurrency: false },
+  async () => {
+    await withFetch(
+      async () =>
+        jsonResponse({
+          success: true,
+          currentShift:
+            validCurrentShift({
+              participationAuthority:
+                "standing_additional",
+              attendance:
+                validAttendance({
+                  participationAuthority:
+                    "standing_additional",
+                  authorizationId:
+                    "temporary-authorization-id",
+                }),
+              joinedAt: RECORDED_AT,
+              canJoin: false,
+            }),
+          writeAuthority:
+            writableWriteAuthority({
+              basis:
+                "standing_additional_morning_participant",
+              personallyAcceptedShiftId: null,
+            }),
+        }),
+      async () => {
+        await assert.rejects(
+          () =>
+            getTechnicianCurrentShift(),
+          isShiftApiError(
+            200,
+            "The technician current-shift response is invalid.",
+          ),
+        );
+      },
+    );
+  },
+);
+
+test(
   "rejects an active-shift denial without an active shift identity",
   { concurrency: false },
   async () => {

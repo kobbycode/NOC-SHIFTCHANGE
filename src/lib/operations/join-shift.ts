@@ -43,6 +43,7 @@ import {
 
 import {
   assertPrimaryTechnicianCanJoinShift,
+  assertStandingAdditionalTechnicianCanJoinShift,
   assertTemporaryTechnicianCanJoinShift,
   createShiftAttendanceRecord,
   ShiftJoinDomainError,
@@ -110,6 +111,7 @@ export async function joinShift(
     shifts,
     shiftMembers,
     shiftAttendance,
+    shiftMemberAbsences,
     technicianSchedules,
     operationalShiftControl,
     technicianPairs,
@@ -281,6 +283,7 @@ export async function joinShift(
 
       let attendanceAuthority:
         typeof ATTENDANCE_PARTICIPATION_AUTHORITIES.PRIMARY |
+        typeof ATTENDANCE_PARTICIPATION_AUTHORITIES.STANDING_ADDITIONAL |
         typeof ATTENDANCE_PARTICIPATION_AUTHORITIES.TEMPORARY_AUTHORIZED;
       let authorizationId: string | null = null;
       let scheduleToWrite:
@@ -323,88 +326,169 @@ export async function joinShift(
         attendanceAuthority =
           ATTENDANCE_PARTICIPATION_AUTHORITIES.PRIMARY;
       } else {
-        let authorizationDocumentId: string;
+        // A pre-existing `additional` membership (created when a standing
+        // additional technician was assigned to this morning shift) joins
+        // under standing-additional authority. Otherwise the technician must
+        // present a consumed temporary authorization for this exact shift.
+        const absenceRef = shiftMemberAbsences.doc(
+          `${shiftId}_${actorUid}`
+        );
+        const memberSnapshot = await transaction.get(memberRef);
 
-        try {
-          authorizationDocumentId =
-            createNextShiftAuthorizationDocumentId(
-              identity.permanentPairId,
-              identity.slotGeneration,
-              identity.operationalSlotToken
-            );
-        } catch (error) {
-          mapDomainError(error);
-        }
+        if (memberSnapshot.exists) {
+          let authorizationDocumentId: string;
 
-        const authorizationRef =
-          nextShiftAuthorizations.doc(
-            authorizationDocumentId
-          );
-        const [
-          memberSnapshot,
-          scheduleSnapshot,
-          authorizationSnapshot,
-        ] = await Promise.all([
-          transaction.get(memberRef),
-          transaction.get(scheduleRef),
-          transaction.get(authorizationRef),
-        ]);
-
-        if (!authorizationSnapshot.exists) {
-          throw new AssignmentOperationError(
-            "A consumed temporary authorization for this exact shift is required.",
-            403
-          );
-        }
-
-        let authorization: NextShiftAuthorization;
-
-        try {
-          authorization =
-            assertTemporaryTechnicianCanJoinShift({
-              identity,
-              actorUid,
-              actorProfile,
-              actorEligibility: eligibility,
-              permanentPair: pair,
-              pairMemberships: [
-                pairMemberships[0],
-                pairMemberships[1],
-              ],
-              authorizationDocumentId,
-              authorization: authorizationSnapshot.data(),
-              memberAlreadyExists: memberSnapshot.exists,
-            });
-
-          temporaryJoinTimestamp =
-            new Date().toISOString();
-
-          scheduleToWrite =
-            prepareTechnicianSchedule({
-              shiftId,
-              technicianUid: actorUid,
-              scheduledStart: existingShift.scheduledStart,
-              scheduledEnd: existingShift.scheduledEnd,
-              updatedAt: temporaryJoinTimestamp,
-              entryStatus: "active",
-              scheduleExists: scheduleSnapshot.exists,
-              scheduleData: scheduleSnapshot.exists
-                ? scheduleSnapshot.data()
-                : undefined,
-            });
-        } catch (error) {
-          if (
-            error instanceof AssignmentOperationError
-          ) {
-            throw error;
+          try {
+            authorizationDocumentId =
+              createNextShiftAuthorizationDocumentId(
+                identity.permanentPairId,
+                identity.slotGeneration,
+                identity.operationalSlotToken
+              );
+          } catch (error) {
+            mapDomainError(error);
           }
 
-          mapDomainError(error);
-        }
+          const [
+            scheduleSnapshot,
+            absenceSnapshot,
+            authorizationSnapshot,
+          ] = await Promise.all([
+            transaction.get(scheduleRef),
+            transaction.get(absenceRef),
+            transaction.get(
+              nextShiftAuthorizations.doc(authorizationDocumentId)
+            ),
+          ]);
 
-        authorizationId = authorization.id;
-        attendanceAuthority =
-          ATTENDANCE_PARTICIPATION_AUTHORITIES.TEMPORARY_AUTHORIZED;
+          // A consumed deterministic temporary authorization naming this
+          // technician supersedes any pre-existing `additional` membership:
+          // the technician's authority is temporary-authorized, not standing
+          // additional, so the membership cannot be used to join.
+          const membershipAuthorization = authorizationSnapshot.exists
+            ? authorizationSnapshot.data()
+            : null;
+          if (
+            membershipAuthorization &&
+            membershipAuthorization.shiftId === shiftId &&
+            membershipAuthorization.authorizedTechnicianUid === actorUid
+          ) {
+            throw new AssignmentOperationError(
+              "This technician holds a temporary authorization for this shift and cannot join as a standing additional technician.",
+              409
+            );
+          }
+
+          try {
+            assertStandingAdditionalTechnicianCanJoinShift({
+              identity,
+              actorUid,
+              memberDocumentId: memberSnapshot.id,
+              member: memberSnapshot.data(),
+              schedule: scheduleSnapshot.exists
+                ? scheduleSnapshot.data()
+                : null,
+              absence: absenceSnapshot.exists
+                ? absenceSnapshot.data()
+                : null,
+            });
+          } catch (error) {
+            mapDomainError(error);
+          }
+
+          attendanceAuthority =
+            ATTENDANCE_PARTICIPATION_AUTHORITIES.STANDING_ADDITIONAL;
+        } else {
+          let authorizationDocumentId: string;
+
+          try {
+            authorizationDocumentId =
+              createNextShiftAuthorizationDocumentId(
+                identity.permanentPairId,
+                identity.slotGeneration,
+                identity.operationalSlotToken
+              );
+          } catch (error) {
+            mapDomainError(error);
+          }
+
+          const authorizationRef =
+            nextShiftAuthorizations.doc(
+              authorizationDocumentId
+            );
+          const [
+            scheduleSnapshot,
+            absenceSnapshot,
+            authorizationSnapshot,
+          ] = await Promise.all([
+            transaction.get(scheduleRef),
+            transaction.get(absenceRef),
+            transaction.get(authorizationRef),
+          ]);
+
+          if (absenceSnapshot.exists && absenceSnapshot.data()?.status === "active") {
+            throw new AssignmentOperationError(
+              "This technician is marked absent for this shift.",
+              403
+            );
+          }
+
+          if (!authorizationSnapshot.exists) {
+            throw new AssignmentOperationError(
+              "A consumed temporary authorization for this exact shift is required.",
+              403
+            );
+          }
+
+          let authorization: NextShiftAuthorization;
+
+          try {
+            authorization =
+              assertTemporaryTechnicianCanJoinShift({
+                identity,
+                actorUid,
+                actorProfile,
+                actorEligibility: eligibility,
+                permanentPair: pair,
+                pairMemberships: [
+                  pairMemberships[0],
+                  pairMemberships[1],
+                ],
+                authorizationDocumentId,
+                authorization: authorizationSnapshot.data(),
+                memberAlreadyExists: false,
+              });
+
+            temporaryJoinTimestamp =
+              new Date().toISOString();
+
+            scheduleToWrite =
+              prepareTechnicianSchedule({
+                shiftId,
+                technicianUid: actorUid,
+                scheduledStart: existingShift.scheduledStart,
+                scheduledEnd: existingShift.scheduledEnd,
+                updatedAt: temporaryJoinTimestamp,
+                entryStatus: "active",
+                scheduleExists: scheduleSnapshot.exists,
+                scheduleData: scheduleSnapshot.exists
+                  ? scheduleSnapshot.data()
+                  : undefined,
+              });
+          } catch (error) {
+            if (
+              error instanceof AssignmentOperationError
+            ) {
+              throw error;
+            }
+
+            mapDomainError(error);
+          }
+
+          authorizationId = authorization.id;
+          attendanceAuthority =
+            ATTENDANCE_PARTICIPATION_AUTHORITIES.TEMPORARY_AUTHORIZED;
+        }
       }
 
       const now =
@@ -419,7 +503,10 @@ export async function joinShift(
         locationEvidence: input.locationEvidence ?? null,
       });
 
-      if (!isPrimary) {
+      if (
+        attendanceAuthority ===
+        ATTENDANCE_PARTICIPATION_AUTHORITIES.TEMPORARY_AUTHORIZED
+      ) {
         additionalMemberToWrite = {
           id: memberRef.id,
           shiftId,

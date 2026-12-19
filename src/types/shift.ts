@@ -66,4 +66,6 @@ export interface ShiftMember {
 
   joinedAt: string;
   leftAt: string | null;
+
+  pairId?: string;
 }

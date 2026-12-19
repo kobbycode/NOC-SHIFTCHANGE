@@ -7,8 +7,50 @@ export const EQUAL_HANDOVER_POSITIONS = {
   INCOMING_TECH_B: "incoming_tech_b",
 } as const;
 
-export type EqualHandoverPosition =
+export type EqualHandoverCorePosition =
   (typeof EQUAL_HANDOVER_POSITIONS)[keyof typeof EQUAL_HANDOVER_POSITIONS];
+
+/**
+ * Standing additional outgoing technicians take deterministic, indexed
+ * positions (`outgoing_additional_1`, `outgoing_additional_2`, ...) so that a
+ * handover can carry a variable number of outgoing participants while the
+ * inbound permanent pair remains exactly `incoming_tech_a` / `incoming_tech_b`.
+ */
+export type EqualHandoverAdditionalPosition = `outgoing_additional_${number}`;
+
+export type EqualHandoverPosition =
+  | EqualHandoverCorePosition
+  | EqualHandoverAdditionalPosition;
+
+export function createOutgoingAdditionalPosition(
+  index: number,
+): EqualHandoverAdditionalPosition {
+  if (!Number.isSafeInteger(index) || index < 1) {
+    throw new Error("Invalid additional outgoing participant index.");
+  }
+  return `outgoing_additional_${index}`;
+}
+
+export function isEqualHandoverPosition(
+  value: unknown,
+): value is EqualHandoverPosition {
+  return (
+    typeof value === "string" &&
+    (value === "outgoing_tech_a" ||
+      value === "outgoing_tech_b" ||
+      value === "incoming_tech_a" ||
+      value === "incoming_tech_b" ||
+      /^outgoing_additional_[1-9][0-9]*$/.test(value))
+  );
+}
+
+export const EQUAL_HANDOVER_PARTICIPANT_ROLES = {
+  PRIMARY: "primary",
+  ADDITIONAL: "additional",
+} as const;
+
+export type EqualHandoverParticipantRole =
+  (typeof EQUAL_HANDOVER_PARTICIPANT_ROLES)[keyof typeof EQUAL_HANDOVER_PARTICIPANT_ROLES];
 
 export const EQUAL_HANDOVER_SIDES = {
   OUTGOING: "outgoing",
@@ -51,6 +93,12 @@ export interface EqualHandoverIdentity {
   outgoingShiftId: string;
   outgoingPermanentPairId: string;
   outgoingTechnicianIds: [string, string];
+  /**
+   * Optional snapshot of eligible standing additional morning technicians who
+   * participated in the outgoing shift. Absent on legacy two-person handovers
+   * so their canonical identity and snapshot hashes are unchanged.
+   */
+  outgoingAdditionalTechnicianIds?: string[];
   outgoingSlotToken: string;
   outgoingGeneration: number;
   incomingShiftId: string;
@@ -121,6 +169,7 @@ export interface EqualHandoverSnapshot {
 export interface EqualHandoverParticipant {
   position: EqualHandoverPosition;
   side: EqualHandoverSide;
+  role: EqualHandoverParticipantRole;
   technicianUid: string;
   state: EqualHandoverParticipantState;
   confirmation?: EqualHandoverConfirmation;

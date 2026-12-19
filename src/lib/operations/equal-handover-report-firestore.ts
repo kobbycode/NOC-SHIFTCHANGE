@@ -16,6 +16,7 @@ import type {
   EqualHandoverLifecycleStatus,
   EqualHandoverPosition,
   EqualHandoverReservation,
+  EqualAbsenceType,
 } from "@/types/equal-technician-handover";
 import type { HandoverReservationGuard } from "@/types/handover-reservation-guard";
 import type {
@@ -372,6 +373,7 @@ async function buildLiveReportEvidence(
     participants: positions.map((item) => ({
       position: item.position,
       side: item.side,
+      role: item.role,
       uid: item.technicianUid,
       name: profiles.get(item.technicianUid) ?? null,
     })).sort(positionCompare),
@@ -568,6 +570,34 @@ async function readReservationEvidence(
     }
   }
 
+  // ---------------------------------------------------------------------------
+  // §8: read shift-member absences for this outgoing shift, keyed by technician UID,
+  // so that resolveEqualHandoverParticipants can distinguish per-shift absence
+  // from aggregate handover absence declarations.
+  // ---------------------------------------------------------------------------
+  const shiftMemberAbsencesMap = new Map<string, EqualHandoverAbsence>();
+  const { shiftMemberAbsences } = getOperationalCollections();
+  const absenceSnapshot = await transaction.get(
+    shiftMemberAbsences.where("outgoingShiftId", "==", aggregate.identity.outgoingShiftId)
+  );
+  absenceSnapshot.docs.forEach((doc) => {
+    const data = doc.data() as Record<string, unknown>;
+    const technicianUid = data.technicianUid as string;
+    if (technicianUid) {
+      shiftMemberAbsencesMap.set(technicianUid, {
+        position: "outgoing_tech_a" as EqualHandoverPosition,
+        technicianUid,
+        absenceType: data.absenceType as EqualAbsenceType,
+        reason: data.reason as string,
+        reportedDepartureTime: data.reportedDepartureTime as string | null,
+        recordedBy: data.markedBy as string,
+        recordedAt: data.markedAt as string || new Date().toISOString(),
+        revision: data.revision as number,
+        recordedRevision: data.revision as number,
+      });
+    }
+  });
+
   const live = await buildLiveReportEvidence(transaction, aggregate);
   // A successful freeze consumes the reviewed preparation: the bound report
   // carries exactly this preparation's revision and digest, and the aggregate
@@ -592,7 +622,7 @@ async function readReservationEvidence(
   const readiness = evaluateEqualHandoverReadiness({
     lifecycleStatus: aggregate.lifecycleStatus,
     reportBinding: aggregate.reportBinding,
-    participants: resolveEqualHandoverParticipants(aggregate),
+    participants: resolveEqualHandoverParticipants(aggregate, shiftMemberAbsencesMap),
     absences: aggregate.absences,
     boundReportId: frozenReport?.id ?? null,
     boundReportVersion: frozenReport?.version ?? null,
@@ -666,10 +696,39 @@ export async function readEqualHandoverReportState(
         const version = assertFrozenEqualHandoverReportV2(hydrateTimestamps(document.data())).version;
         if (version > newestReportVersion) newestReportVersion = version;
       }
+
+      // ---------------------------------------------------------------------------
+      // §8: read shift-member absences for this outgoing shift, keyed by technician UID,
+      // so that resolveEqualHandoverParticipants can distinguish per-shift absence
+      // from aggregate handover absence declarations.
+      // ---------------------------------------------------------------------------
+      const shiftMemberAbsencesMap = new Map<string, EqualHandoverAbsence>();
+      const { shiftMemberAbsences } = getOperationalCollections();
+      const absenceSnapshot = await transaction.get(
+        shiftMemberAbsences.where("outgoingShiftId", "==", aggregate.identity.outgoingShiftId)
+      );
+      absenceSnapshot.docs.forEach((doc) => {
+        const data = doc.data() as Record<string, unknown>;
+        const technicianUid = data.technicianUid as string;
+        if (technicianUid) {
+          shiftMemberAbsencesMap.set(technicianUid, {
+            position: "outgoing_tech_a" as EqualHandoverPosition,
+            technicianUid,
+            absenceType: data.absenceType as EqualAbsenceType,
+            reason: data.reason as string,
+            reportedDepartureTime: data.reportedDepartureTime as string | null,
+            recordedBy: data.markedBy as string,
+            recordedAt: data.markedAt as string || new Date().toISOString(),
+            revision: data.revision as number,
+            recordedRevision: data.revision as number,
+          });
+        }
+      });
+
       const readiness = evaluateEqualHandoverReadiness({
         lifecycleStatus: aggregate.lifecycleStatus,
         reportBinding: aggregate.reportBinding,
-        participants: resolveEqualHandoverParticipants(aggregate),
+        participants: resolveEqualHandoverParticipants(aggregate, shiftMemberAbsencesMap),
         absences: aggregate.absences,
         boundReportId: frozenReport.id,
         boundReportVersion: frozenReport.version,
@@ -1607,20 +1666,44 @@ export async function commitEqualHandoverOutgoingV2(
     expectedGuardRevision: input.expectedGuardRevision,
     expectedFencingEpoch: input.expectedFencingEpoch,
   });
-  const { db, equalHandoversV2 } = getOperationalCollections();
+  const { db, equalHandoversV2, shiftMemberAbsences } = getOperationalCollections();
   const documentId = createEqualHandoverDocumentId(input.outgoingShiftId);
   const aggregateRef = equalHandoversV2.doc(documentId);
   const receiptId = equalHandoverCommitReceiptId(documentId);
   const receiptRef = db.collection("audit_logs").doc(receiptId);
 
   return db.runTransaction(async (transaction): Promise<EqualHandoverCommitResult> => {
+    // ---------------------------------------------------------------------------
+    // §8: read shift-member absences for this outgoing shift, keyed by technician UID,
+    // so that resolveEqualHandoverParticipants can distinguish per-shift absence
+    // from aggregate handover absence declarations.
+    // ---------------------------------------------------------------------------
+    const shiftMemberAbsencesMap = new Map<string, EqualHandoverAbsence>();
+    const absenceSnapshot = await shiftMemberAbsences.where("outgoingShiftId", "==", input.outgoingShiftId).get();
+    absenceSnapshot.docs.forEach((doc) => {
+      const data = doc.data() as Record<string, unknown>;
+      const technicianUid = data.technicianUid as string;
+      if (technicianUid) {
+        shiftMemberAbsencesMap.set(technicianUid, {
+          position: "outgoing_tech_a" as EqualHandoverPosition,
+          technicianUid,
+          absenceType: data.absenceType as EqualAbsenceType,
+          reason: data.reason as string,
+          reportedDepartureTime: data.reportedDepartureTime as string | null,
+          recordedBy: data.markedBy as string,
+          recordedAt: data.markedAt as string || new Date().toISOString(),
+          revision: data.revision as number,
+          recordedRevision: data.revision as number,
+        });
+      }
+    });
+
     const [profileSnapshot, aggregateSnapshot, guardState, receiptSnapshot] = await Promise.all([
       transaction.get(db.collection("users").doc(input.actorUid)),
       transaction.get(aggregateRef),
       readReservationGuardState(transaction, input.outgoingShiftId),
       transaction.get(receiptRef),
     ]);
-    if (!aggregateSnapshot.exists) fail("The equal handover reservation was not found.", 404);
     const aggregate = readV2Aggregate(aggregateSnapshot.data(), input.outgoingShiftId);
     const identity = aggregate.identity;
     const incomingId = identity.incomingShiftId;
@@ -1639,7 +1722,7 @@ export async function commitEqualHandoverOutgoingV2(
     // §4/§5 authority is derived here, never inherited: an outgoing reserved
     // technician who personally confirmed and is not absent.
     requireOutgoingTechnician(profileSnapshot.data() as Record<string, unknown> | undefined, input.actorUid, aggregate);
-    const actorPosition = resolveEqualHandoverParticipants(aggregate).find((item) => item.technicianUid === input.actorUid);
+    const actorPosition = resolveEqualHandoverParticipants(aggregate, shiftMemberAbsencesMap).find((item) => item.technicianUid === input.actorUid);
     if (!actorPosition || actorPosition.state !== "confirmed") {
       fail("Only a personally confirmed outgoing technician may commit this handover.", 403);
     }

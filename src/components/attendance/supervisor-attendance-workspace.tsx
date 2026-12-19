@@ -112,6 +112,9 @@ function formatParticipationAuthority(
     case "temporary_authorized":
       return "Temporary Authorized";
 
+    case "standing_additional":
+      return "Standing Additional Technician";
+
     default:
       return authority;
   }

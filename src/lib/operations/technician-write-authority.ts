@@ -15,6 +15,8 @@ import type { ShiftStatus } from "@/types/shift";
 export const WRITE_AUTHORITY_BASES = {
   FOUNDING_SHIFT_PARTICIPANT: "founding_shift_participant",
   PERSONAL_HANDOVER_ACCEPTANCE: "personal_handover_acceptance",
+  STANDING_ADDITIONAL_MORNING_PARTICIPANT:
+    "standing_additional_morning_participant",
   ROLE_NOT_GOVERNED: "role_not_governed",
 } as const;
 
@@ -46,6 +48,11 @@ export interface ActiveShiftFacts {
   id: string;
   status: ShiftStatus;
   primaryTechnicianIds: readonly string[];
+  /**
+   * Standing additional morning technicians materialized into this shift's
+   * active `additional` memberships without a temporary authorization.
+   */
+  standingAdditionalTechnicianIds?: readonly string[];
   isFoundingShift: boolean;
 }
 
@@ -128,6 +135,22 @@ export function evaluateTechnicianWriteAuthority(
   }
 
   if (!shift.primaryTechnicianIds.includes(input.actorUid)) {
+    if (
+      (shift.standingAdditionalTechnicianIds ?? []).includes(
+        input.actorUid
+      )
+    ) {
+      return {
+        mayWrite: true,
+        governed: true,
+        basis:
+          WRITE_AUTHORITY_BASES.STANDING_ADDITIONAL_MORNING_PARTICIPANT,
+        denial: null,
+        message:
+          "This standing additional morning technician is assigned to the current shift.",
+      };
+    }
+
     return readOnly(READ_ONLY_DENIALS.NOT_ACTIVE_SHIFT_PARTICIPANT);
   }
 

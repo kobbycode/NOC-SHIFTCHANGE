@@ -1,58 +1,119 @@
-// TECH-HO-RECOVERY-09K — read-only supervisor list of v2 equal-technician
-// handovers. Presentational only: no mutation affordance. Readiness and
-// blockers come from the authoritative derived evidence in each row; a null
-// readiness renders an honest "unavailable" state.
 import Link from "next/link";
+import { ArrowLeft, ArrowRight, ClipboardCheck, ClipboardList, Users } from "lucide-react";
+
+import { formatDateTime, humanize } from "@/lib/format";
 import type { SupervisorV2HandoverRow, SupervisorV2ParticipantView } from "@/lib/operations/supervisor-handover-v2";
 
-function stamp(value: string | null): string {
-  return value ? new Date(value).toLocaleString("en-GB", { timeZone: "Africa/Accra" }) : "—";
-}
-
-function teamSummary(members: SupervisorV2ParticipantView[]): string {
-  if (members.length === 0) return "—";
-  return members.map((member) => {
-    const who = member.name ?? "Unnamed technician";
-    if (member.absent) return `${who} (absent)`;
-    if (member.confirmed) return `${who} (confirmed)`;
-    return `${who} (awaiting)`;
-  }).join(", ");
-}
+const panel = "rounded-xl border border-[var(--border)] bg-[var(--surface)] shadow-sm";
+const focus = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--foreground)]";
 
 function statusBadge(row: SupervisorV2HandoverRow) {
-  if (row.ready === null) return <span className="rounded bg-neutral-200 px-2 py-0.5 text-xs text-neutral-700">Evidence unavailable</span>;
-  if (row.lifecycleStatus === "completed") return <span className="rounded bg-green-100 px-2 py-0.5 text-xs text-green-800">Completed</span>;
-  if (row.ready) return <span className="rounded bg-green-100 px-2 py-0.5 text-xs text-green-800">Ready</span>;
-  return <span className="rounded bg-amber-100 px-2 py-0.5 text-xs text-amber-800">Not ready</span>;
+  if (row.ready === null) {
+    return <span className="bg-[var(--elevated)] px-3 py-1 text-xs font-medium text-[var(--muted)]">Status unavailable</span>;
+  }
+  if (row.lifecycleStatus === "completed" || row.ready) {
+    return <span className="shift-status-active border px-3 py-1 text-xs font-medium">{row.lifecycleStatus === "completed" ? "Completed" : "Ready"}</span>;
+  }
+  return <span className="bg-[var(--elevated)] px-3 py-1 text-xs font-medium text-[var(--muted)]">Not ready</span>;
+}
+
+function TeamPanel({ title, members }: { title: string; members: SupervisorV2ParticipantView[] }) {
+  return (
+    <div className="min-w-0 border border-[var(--border)] bg-[var(--background)] p-3">
+      <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">{title}</h3>
+      {members.length ? (
+        <ul className="mt-2 space-y-2">
+          {members.map((member, index) => (
+            <li key={index} className="flex flex-wrap items-center justify-between gap-1 text-sm">
+              <span className="font-medium">{member.name ?? "Unnamed technician"}</span>
+              <span className="text-xs text-[var(--muted)]">
+                {member.absent ? "Absent" : member.confirmed ? "Confirmed" : "Awaiting confirmation"}
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : <p className="mt-2 text-sm text-[var(--muted)]">No technicians listed.</p>}
+    </div>
+  );
 }
 
 export function SupervisorHandoverV2List({ rows }: { rows: SupervisorV2HandoverRow[] }) {
-  return <main className="mx-auto max-w-4xl space-y-4 p-4 sm:p-6">
-    <header className="space-y-1">
-      <Link href="/supervisor/handovers" className="text-sm text-blue-700 underline">← Handovers</Link>
-      <h1 className="text-2xl font-bold">Equal-technician handovers (v2)</h1>
-      <p className="text-sm text-neutral-600">Read-only supervision of both technician teams, progress, participation and documented exceptions.</p>
-    </header>
-
-    {rows.length === 0
-      ? <p className="rounded-xl border p-5 text-sm text-neutral-600">No v2 equal-technician handovers exist yet.</p>
-      : <ul className="space-y-3">{rows.map((row) => <li key={row.outgoingShiftId}>
-        <Link href={`/supervisor/handovers/v2/${encodeURIComponent(row.outgoingShiftId)}`} className="block space-y-2 rounded-xl border p-5 hover:border-blue-500">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="font-semibold">Handover starting {stamp(row.scheduledStart)}</p>
-            {statusBadge(row)}
-          </div>
-          <p className="text-sm">{row.lifecycleStatus.replaceAll("_", " ")} · Revision {row.revision} · Scheduled {stamp(row.scheduledStart)} · Initiated {stamp(row.initiationAt)}</p>
-          <p className="text-sm"><span className="font-medium">Outgoing:</span> {teamSummary(row.outgoingTeam)}</p>
-          <p className="text-sm"><span className="font-medium">Incoming:</span> {teamSummary(row.incomingTeam)}</p>
-          <p className="text-sm">Confirmed {row.confirmedCount}/{row.requiredConfirmations} · absences {row.absenceCount}</p>
-          {row.ready === null
-            ? <p className="text-sm text-red-700">Authoritative readiness unavailable for this handover — open the detail view.</p>
-            : row.blockers.length > 0
-              ? <ul className="text-sm text-red-700">{row.blockers.map((blocker) => <li key={blocker}>• {blocker}</li>)}</ul>
-              : <p className="text-sm text-green-700">No outstanding blockers.</p>}
-          <p className="text-sm text-blue-600">Open read-only report →</p>
+  return (
+    <div className="space-y-6">
+      <header>
+        <Link href="/supervisor/handovers" className={`inline-flex min-h-10 items-center gap-2 text-sm font-medium text-[var(--muted)] hover:text-[var(--foreground)] ${focus}`}>
+          <ArrowLeft size={16} aria-hidden="true" /> Back to handovers
         </Link>
-      </li>)}</ul>}
-  </main>;
+        <p className="mt-3 text-xs font-semibold uppercase tracking-widest text-[var(--muted)]">Supervisor workspace</p>
+        <h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">Technician team handovers</h1>
+        <p className="mt-2 text-sm text-[var(--muted)]">Follow both teams’ progress and review their confirmations.</p>
+      </header>
+
+      <section className="supervisor-shift-panel flex flex-wrap items-center gap-4 border border-[var(--border)] p-5 sm:px-6" aria-label="Handover overview">
+        <span className="grid size-12 shrink-0 place-items-center bg-[var(--elevated)] text-[var(--muted)]">
+          <Users size={23} aria-hidden="true" />
+        </span>
+        <div className="flex-1">
+          <h2 className="font-semibold">Team overview</h2>
+          <p className="mt-1 text-sm text-[var(--muted)]">You can review these handovers without making changes.</p>
+        </div>
+        <p className="bg-[var(--surface)] px-4 py-2 text-sm">
+          <span className="text-lg font-semibold tabular-nums">{rows.length}</span>{" "}
+          <span className="text-[var(--muted)]">{rows.length === 1 ? "handover" : "handovers"}</span>
+        </p>
+      </section>
+
+      <section aria-labelledby="team-reports" className="space-y-3">
+        <div className="flex items-center gap-3">
+          <ClipboardList size={21} className="text-[var(--muted)]" aria-hidden="true" />
+          <h2 id="team-reports" className="text-lg font-semibold">Handover reports</h2>
+        </div>
+        {rows.length === 0 ? (
+          <div className={`${panel} flex flex-col items-center gap-3 px-5 py-10 text-center`}>
+            <span className="grid size-12 place-items-center bg-[var(--elevated)] text-[var(--muted)]">
+              <ClipboardCheck size={23} aria-hidden="true" />
+            </span>
+            <div>
+              <p className="font-semibold">No team handovers yet</p>
+              <p className="mt-1 text-sm text-[var(--muted)]">Reports will appear here when a technician team starts a handover.</p>
+            </div>
+          </div>
+        ) : (
+          <ul className="grid gap-4">
+            {rows.map(row => (
+              <li key={row.outgoingShiftId} className={`${panel} space-y-4 p-5 sm:p-6`}>
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <p className="text-xs font-medium text-[var(--muted)]">Scheduled handover</p>
+                    <h3 className="mt-1 text-lg font-semibold">{formatDateTime(row.scheduledStart)}</h3>
+                    <p className="mt-1 text-sm text-[var(--muted)]">Started {formatDateTime(row.initiationAt)} · {humanize(row.lifecycleStatus)} · Revision {row.revision}</p>
+                  </div>
+                  {statusBadge(row)}
+                </div>
+                <div className="grid gap-3 md:grid-cols-2">
+                  <TeamPanel title="Outgoing team" members={row.outgoingTeam} />
+                  <TeamPanel title="Incoming team" members={row.incomingTeam} />
+                </div>
+                <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-[var(--muted)]">
+                  <span><strong className="text-[var(--foreground)]">{row.confirmedCount}/{row.requiredConfirmations}</strong> confirmed</span>
+                  <span><strong className="text-[var(--foreground)]">{row.absenceCount}</strong> absent</span>
+                </div>
+                {row.ready === null ? (
+                  <p className="text-sm text-[var(--muted)]">Status details are unavailable. Open the report for more information.</p>
+                ) : row.blockers.length ? (
+                  <ul className="space-y-1 border-l-2 border-[var(--accent)] pl-3 text-sm text-[var(--muted)]">
+                    {row.blockers.map(blocker => <li key={blocker}>{blocker}</li>)}
+                  </ul>
+                ) : <p className="text-sm text-[var(--muted)]">No outstanding issues.</p>}
+                <Link href={`/supervisor/handovers/v2/${encodeURIComponent(row.outgoingShiftId)}`}
+                  className={`inline-flex min-h-10 items-center gap-2 border border-[var(--border)] px-4 text-sm font-semibold hover:bg-[var(--elevated)] ${focus}`}>
+                  View report <ArrowRight size={16} aria-hidden="true" />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
 }

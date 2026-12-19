@@ -15,6 +15,7 @@ const authorizationStatuses = {
 const attendanceAuthorities = {
   PRIMARY: "primary",
   TEMPORARY_AUTHORIZED: "temporary_authorized",
+  STANDING_ADDITIONAL: "standing_additional",
 };
 
 const attendanceStatuses = {
@@ -276,6 +277,29 @@ function consumedAuthorization(
 
   return authorizationDomain
     .assertNextShiftAuthorization(record);
+}
+
+const technicianStanding =
+  "synthetic-standing-additional-d";
+
+function standingAttendance(
+  technicianId = technicianStanding,
+  overrides = {}
+) {
+  return {
+    id: `${shiftId}_${technicianId}`,
+    shiftId,
+    technicianId,
+    status: "present",
+    participationAuthority: "standing_additional",
+    authorizationId: null,
+    clockIn: null,
+    clockOut: null,
+    isProvisional: false,
+    recordedAt: temporaryJoinedAt,
+    updatedAt: temporaryJoinedAt,
+    ...overrides,
+  };
 }
 
 function temporaryAttendance(
@@ -1068,6 +1092,120 @@ test(
             ...baseMembers(),
             member(
               technicianC,
+              "additional"
+            ),
+          ],
+        }),
+      /without temporary authorization/
+    );
+  }
+);
+
+test(
+  "standing additional membership with standing attendance validates",
+  () => {
+    const result = validate({
+      members: [
+        ...baseMembers(),
+        member(
+          technicianStanding,
+          "additional"
+        ),
+      ],
+      attendances: [
+        standingAttendance(),
+      ],
+    });
+
+    assert.equal(
+      result.attendances.length,
+      1
+    );
+    assert.equal(
+      result.attendances[0].participationAuthority,
+      "standing_additional"
+    );
+    assert.equal(
+      result.attendances[0].authorizationId,
+      null
+    );
+  }
+);
+
+test(
+  "standing additional attendance cannot carry temporary authorization",
+  () => {
+    assert.throws(
+      () =>
+        validate({
+          members: [
+            ...baseMembers(),
+            member(
+              technicianStanding,
+              "additional"
+            ),
+          ],
+          attendances: [
+            standingAttendance(
+              technicianStanding,
+              {
+                authorizationId:
+                  consumedAuthorization().id,
+              }
+            ),
+          ],
+        }),
+      /Standing-additional attendance cannot contain temporary authorization/
+    );
+  }
+);
+
+test(
+  "mixed temporary-authorized and standing additional members validate",
+  () => {
+    const authorization =
+      consumedAuthorization();
+
+    const result = validate({
+      members: [
+        ...baseMembers(),
+        member(technicianC, "additional"),
+        member(
+          technicianStanding,
+          "additional"
+        ),
+      ],
+      attendances: [
+        temporaryAttendance(authorization),
+        standingAttendance(),
+      ],
+      authorization,
+    });
+
+    assert.equal(result.attendances.length, 2);
+    assert.deepEqual(
+      Array.from(
+        result.attendances,
+        (item) => item.participationAuthority
+      ).sort(),
+      [
+        "standing_additional",
+        "temporary_authorized",
+      ]
+    );
+  }
+);
+
+test(
+  "standing additional membership without attendance is rejected",
+  () => {
+    assert.throws(
+      () =>
+        validate({
+          members: [
+            ...baseMembers(),
+            member(
+              technicianStanding,
               "additional"
             ),
           ],

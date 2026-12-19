@@ -6,10 +6,12 @@ import {
   ATTENDANCE_LATENESS_GRACE_MS,
   EQUAL_ABSENCE_TYPES,
   EQUAL_HANDOVER_LIFECYCLE_STATUSES,
+  EQUAL_HANDOVER_PARTICIPANT_ROLES,
   EQUAL_HANDOVER_PARTICIPANT_STATES,
   EQUAL_HANDOVER_POSITIONS,
   EQUAL_HANDOVER_SIDES,
   UNRESOLVED_POLICY,
+  createOutgoingAdditionalPosition,
   type EqualAbsenceType,
   type EqualHandoverAbsence,
   type EqualHandoverAggregate,
@@ -32,6 +34,7 @@ export {
   ATTENDANCE_LATENESS_GRACE_MS,
   EQUAL_ABSENCE_TYPES,
   EQUAL_HANDOVER_LIFECYCLE_STATUSES,
+  EQUAL_HANDOVER_PARTICIPANT_ROLES,
   EQUAL_HANDOVER_PARTICIPANT_STATES,
   EQUAL_HANDOVER_POSITIONS,
   EQUAL_HANDOVER_SIDES,
@@ -60,13 +63,22 @@ export function assertReportBinding(value: unknown): EqualHandoverReportV2Bindin
 }
 
 function record(value: unknown, fields: readonly string[]): Record<string, unknown> {
+  return recordOptional(value, fields, []);
+}
+
+function recordOptional(
+  value: unknown,
+  requiredFields: readonly string[],
+  optionalFields: readonly string[],
+): Record<string, unknown> {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     fail("Malformed handover state.");
   }
   const result = value as Record<string, unknown>;
+  const allowed = [...requiredFields, ...optionalFields];
   if (
-    Object.keys(result).some((key) => !fields.includes(key)) ||
-    fields.some((key) => !Object.hasOwn(result, key))
+    Object.keys(result).some((key) => !allowed.includes(key)) ||
+    requiredFields.some((key) => !Object.hasOwn(result, key))
   ) {
     fail("Malformed handover state: missing or unsupported fields.");
   }
@@ -154,8 +166,12 @@ const identityFields = [
   "scheduledEnd",
 ] as const;
 
+const optionalIdentityFields = [
+  "outgoingAdditionalTechnicianIds",
+] as const;
+
 export function createEqualHandoverIdentity(value: unknown): EqualHandoverIdentity {
-  const data = record(value, identityFields);
+  const data = recordOptional(value, identityFields, optionalIdentityFields);
   if (data.schema !== "equal-handover-v2") {
     fail("Invalid equal handover schema: must be equal-handover-v2.");
   }
@@ -187,6 +203,23 @@ export function createEqualHandoverIdentity(value: unknown): EqualHandoverIdenti
   if (new Set([...outgoing, ...incoming]).size !== 4) {
     fail("Cross-side duplicate participant identity: all 4 technicians must be distinct.");
   }
+  let additional: string[] | undefined;
+  if (Object.hasOwn(data, "outgoingAdditionalTechnicianIds")) {
+    const raw = data.outgoingAdditionalTechnicianIds;
+    if (!Array.isArray(raw) || raw.length === 0) {
+      fail("Additional outgoing participants must be a non-empty list when present.");
+    }
+    additional = [];
+    const seen = new Set([...outgoing, ...incoming]);
+    for (const uid of raw) {
+      identifier(uid, "additional technician UID", 128);
+      if (seen.has(uid)) {
+        fail("Duplicate participant identity across outgoing additional technicians.");
+      }
+      seen.add(uid);
+      additional.push(uid);
+    }
+  }
   token(data.outgoingSlotToken);
   token(data.successorSlotToken);
   positive(data.outgoingGeneration, "outgoing generation");
@@ -205,11 +238,13 @@ export function createEqualHandoverIdentity(value: unknown): EqualHandoverIdenti
   if (data.shiftType !== "morning" && data.shiftType !== "night") {
     fail("Invalid shift type.", 400);
   }
+  const { outgoingAdditionalTechnicianIds: _ignoredAdditional, ...base } = data;
   return {
-    ...data,
+    ...base,
     schema: "equal-handover-v2",
     outgoingTechnicianIds: [...outgoing],
     incomingTechnicianIds: [...incoming],
+    ...(additional ? { outgoingAdditionalTechnicianIds: [...additional] } : {}),
     outgoingSlotToken: data.outgoingSlotToken.toLowerCase(),
     successorSlotToken: data.successorSlotToken.toLowerCase(),
   } as EqualHandoverIdentity;
@@ -273,30 +308,42 @@ export function assertEqualHandoverReservation(
 export function getEqualHandoverPositions(identity: EqualHandoverIdentity): readonly {
   position: EqualHandoverPosition;
   side: "outgoing" | "incoming";
+  role: "primary" | "additional";
   technicianUid: string;
 }[] {
-  return [
+  const core = [
     {
       position: EQUAL_HANDOVER_POSITIONS.OUTGOING_TECH_A,
       side: EQUAL_HANDOVER_SIDES.OUTGOING,
+      role: EQUAL_HANDOVER_PARTICIPANT_ROLES.PRIMARY,
       technicianUid: identity.outgoingTechnicianIds[0],
     },
     {
       position: EQUAL_HANDOVER_POSITIONS.OUTGOING_TECH_B,
       side: EQUAL_HANDOVER_SIDES.OUTGOING,
+      role: EQUAL_HANDOVER_PARTICIPANT_ROLES.PRIMARY,
       technicianUid: identity.outgoingTechnicianIds[1],
     },
     {
       position: EQUAL_HANDOVER_POSITIONS.INCOMING_TECH_A,
       side: EQUAL_HANDOVER_SIDES.INCOMING,
+      role: EQUAL_HANDOVER_PARTICIPANT_ROLES.PRIMARY,
       technicianUid: identity.incomingTechnicianIds[0],
     },
     {
       position: EQUAL_HANDOVER_POSITIONS.INCOMING_TECH_B,
       side: EQUAL_HANDOVER_SIDES.INCOMING,
+      role: EQUAL_HANDOVER_PARTICIPANT_ROLES.PRIMARY,
       technicianUid: identity.incomingTechnicianIds[1],
     },
   ] as const;
+  const additional = (identity.outgoingAdditionalTechnicianIds ?? []).map((uid, index) => ({
+    position: createOutgoingAdditionalPosition(index + 1),
+    side: EQUAL_HANDOVER_SIDES.OUTGOING,
+    role: EQUAL_HANDOVER_PARTICIPANT_ROLES.ADDITIONAL,
+    technicianUid: uid,
+  }));
+  return [...core, ...additional];
 }
 
 export function createEqualHandoverSnapshot(aggregate: EqualHandoverAggregate): EqualHandoverSnapshot {
@@ -319,32 +366,52 @@ export function createEqualHandoverSnapshot(aggregate: EqualHandoverAggregate): 
 
 export function resolveEqualHandoverParticipants(
   aggregate: EqualHandoverAggregate,
+  shiftMemberAbsences?: ReadonlyMap<string, EqualHandoverAbsence>
 ): EqualHandoverParticipant[] {
   const valid = assertEqualHandoverAggregate(aggregate);
   return getEqualHandoverPositions(valid.identity).map((item): EqualHandoverParticipant => {
     const confirmation = valid.confirmations.find((c) => c.position === item.position);
-    const absence = valid.absences.find((a) => a.position === item.position);
+    const aggregateAbsence = valid.absences.find((a) => a.position === item.position);
+    // Check shift-member absence if provided
+    let shiftMemberAbsence: EqualHandoverAbsence | undefined;
+    if (shiftMemberAbsences) {
+      shiftMemberAbsence = shiftMemberAbsences.get(item.technicianUid);
+    }
     if (confirmation) {
       return {
         position: item.position,
         side: item.side,
+        role: item.role,
         technicianUid: item.technicianUid,
         state: "confirmed",
         confirmation,
       };
     }
-    if (absence) {
+    // A shift-member absence takes precedence over aggregate absence and awaiting_confirmation
+    if (shiftMemberAbsence) {
       return {
         position: item.position,
         side: item.side,
+        role: item.role,
         technicianUid: item.technicianUid,
         state: "absent",
-        absence,
+        absence: shiftMemberAbsence,
+      };
+    }
+    if (aggregateAbsence) {
+      return {
+        position: item.position,
+        side: item.side,
+        role: item.role,
+        technicianUid: item.technicianUid,
+        state: "absent",
+        absence: aggregateAbsence,
       };
     }
     return {
       position: item.position,
       side: item.side,
+      role: item.role,
       technicianUid: item.technicianUid,
       state: "awaiting_confirmation",
     };
@@ -828,7 +895,7 @@ export function assertEqualHandoverReadyForTransfer(
     fail("Stale handover snapshot.");
   }
 
-  const participants = resolveEqualHandoverParticipants(aggregate);
+  const participants = resolveEqualHandoverParticipants(aggregate, undefined);
   const awaiting = participants.filter((p) => p.state === "awaiting_confirmation");
   if (awaiting.length > 0) {
     fail("Incomplete handover: every participant requires confirmation or a valid absence resolution.");
@@ -837,13 +904,18 @@ export function assertEqualHandoverReadyForTransfer(
   const confirmedCount = aggregate.confirmations.length;
   const absenceCount = aggregate.absences.length;
 
-  // Case 1: All 4 confirmed
-  if (confirmedCount === 4 && absenceCount === 0) {
+  // The participant count is variable on the outgoing side only: the incoming
+  // permanent pair remains exactly two, and any number of standing additional
+  // outgoing participants may have joined. Every resolved participant is either
+  // personally confirmed or covered by the single supported absence below.
+  if (absenceCount === 0) {
+    if (confirmedCount !== participants.length) {
+      fail("Unsupported confirmation combination.");
+    }
     return aggregate;
   }
 
-  // Case 2: Exactly 3 confirmed and exactly 1 valid supported absence
-  if (confirmedCount === 3 && absenceCount === 1) {
+  if (absenceCount === 1) {
     const singleAbsence = aggregate.absences[0];
     const participant = participants.find((p) => p.position === singleAbsence.position);
     if (!participant) {
@@ -861,15 +933,13 @@ export function assertEqualHandoverReadyForTransfer(
         fail("Unsupported absence combination: missing outgoing technician requires absent_left_office declaration with departure time.");
       }
     }
+    if (confirmedCount !== participants.length - 1) {
+      fail("Unsupported confirmation and absence combination.");
+    }
     return aggregate;
   }
 
-  // Unsupported absence combinations
-  if (absenceCount > 1) {
-    fail(`Unsupported absence combination: multiple absences are blocked (found ${absenceCount}).`);
-  }
-
-  fail("Unsupported confirmation and absence combination.");
+  fail(`Unsupported absence combination: multiple absences are blocked (found ${absenceCount}).`);
 }
 
 export function completeEqualHandoverTransfer(
@@ -906,7 +976,7 @@ export function commitEqualHandoverOutgoingTransfer(
   const aggregate = mutation(value, input);
   identifier(input.actorUid, "committing actor UID", 128);
   assertEqualHandoverReadyForTransfer(aggregate, input);
-  const actor = resolveEqualHandoverParticipants(aggregate).find(
+  const actor = resolveEqualHandoverParticipants(aggregate, undefined).find(
     (item) => item.technicianUid === input.actorUid,
   );
   if (!actor || actor.side !== "outgoing" || actor.state !== "confirmed") {
@@ -951,7 +1021,7 @@ export function activateEqualHandoverIncomingTransfer(
   if (Date.parse(input.recordedAt) < Date.parse(aggregate.updatedAt)) {
     fail("Stale acceptance timestamp.");
   }
-  const actor = resolveEqualHandoverParticipants(aggregate).find(
+  const actor = resolveEqualHandoverParticipants(aggregate, undefined).find(
     (item) => item.technicianUid === input.actorUid,
   );
   if (!actor || actor.side !== "incoming" || actor.state !== "confirmed") {

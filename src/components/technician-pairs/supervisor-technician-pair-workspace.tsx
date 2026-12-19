@@ -23,6 +23,8 @@ import {
   TECHNICIAN_PAIR_STATUSES,
 } from "@/types/technician-pair";
 
+import { SupervisorStandingAdditionalTechnicians } from "@/components/operations/supervisor-standing-additional-technicians";
+
 import {
   createTechnicianPair,
   deactivateTechnicianPair,
@@ -997,6 +999,14 @@ export function SupervisorTechnicianPairWorkspace() {
                       : "Deactivate pair"}
                   </button>
                 </div>
+              ) : null}
+
+              {/* Standing Additional Morning Technicians Management */}
+              {pair.status === TECHNICIAN_PAIR_STATUSES.ACTIVE ? (
+                <SupervisorStandingAdditionalTechnicians
+                  pairId={pair.id}
+                  pairTechnicians={pair.technicians}
+                />
               ) : null}
             </article>
           ))}

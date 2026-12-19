@@ -79,6 +79,9 @@ function formatParticipationAuthority(
     case "temporary_authorized":
       return "Temporary Authorized";
 
+    case "standing_additional":
+      return "Standing Additional Technician";
+
     default:
       return authority;
   }
@@ -800,6 +803,16 @@ export function TechnicianShiftWorkspace() {
                       so. Ask your supervisor to
                       review your account status
                       and pair membership.
+                    </>
+                  ) : currentShift.participationAuthority ===
+                    "standing_additional" ? (
+                    <>
+                      This shift is assigned to
+                      you as a standing additional
+                      morning technician. It
+                      activates when the shift
+                      starts; return here after it
+                      becomes active to join it.
                     </>
                   ) : (
                     <>

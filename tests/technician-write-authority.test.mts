@@ -129,6 +129,38 @@ test("a founding participant who later accepts a new handover is read-only until
   assert.equal(result.denial, READ_ONLY_DENIALS.PARTICIPATION_WITHOUT_ACCEPTANCE);
 });
 
+test("a standing additional morning technician is writable with their own basis", () => {
+  const result = evaluate({
+    actorUid: "standing-d",
+    personallyAcceptedShiftId: null,
+    activeShift: {
+      ...handedOverShift,
+      standingAdditionalTechnicianIds: ["standing-d"],
+    },
+  });
+
+  assert.equal(result.mayWrite, true);
+  assert.equal(result.denial, null);
+  assert.equal(
+    result.basis,
+    WRITE_AUTHORITY_BASES.STANDING_ADDITIONAL_MORNING_PARTICIPANT,
+  );
+});
+
+test("standing additional authority does not spill over to other technicians", () => {
+  const result = evaluate({
+    actorUid: "out-a",
+    personallyAcceptedShiftId: null,
+    activeShift: {
+      ...handedOverShift,
+      standingAdditionalTechnicianIds: ["standing-d"],
+    },
+  });
+
+  assert.equal(result.mayWrite, false);
+  assert.equal(result.denial, READ_ONLY_DENIALS.NOT_ACTIVE_SHIFT_PARTICIPANT);
+});
+
 test("read-only visibility is a closed list of the technician's own data", () => {
   assert.deepEqual(Object.values(READ_ONLY_VISIBLE_SCOPES).sort(), [
     "own_attendance_and_lateness",

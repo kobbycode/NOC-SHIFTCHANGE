@@ -17,8 +17,10 @@ import {
 } from "@/types/handover-report-v2";
 import {
   EQUAL_ABSENCE_TYPES,
+  EQUAL_HANDOVER_PARTICIPANT_ROLES,
   EQUAL_HANDOVER_POSITIONS,
   EQUAL_HANDOVER_SIDES,
+  isEqualHandoverPosition,
   type EqualHandoverAbsence,
 } from "@/types/equal-technician-handover";
 
@@ -35,13 +37,23 @@ function fail(message: string, status = 409): never {
 }
 
 function record(value: unknown, fields: readonly string[], label: string): Record<string, unknown> {
+  return recordWithOptional(value, fields, [], label);
+}
+
+function recordWithOptional(
+  value: unknown,
+  requiredFields: readonly string[],
+  optionalFields: readonly string[],
+  label: string,
+): Record<string, unknown> {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     fail(`Malformed ${label}.`, 400);
   }
   const data = value as Record<string, unknown>;
+  const allowed = [...requiredFields, ...optionalFields];
   if (
-    Object.keys(data).some((key) => !fields.includes(key)) ||
-    fields.some((key) => !Object.hasOwn(data, key))
+    Object.keys(data).some((key) => !allowed.includes(key)) ||
+    requiredFields.some((key) => !Object.hasOwn(data, key))
   ) {
     fail(`Malformed ${label}: missing or unsupported fields.`, 400);
   }
@@ -154,15 +166,37 @@ function isSortedBy<T>(items: readonly T[], keyOf: (item: T) => string, label: s
   }
 }
 
-const positionValues = Object.values(EQUAL_HANDOVER_POSITIONS) as string[];
 const absenceTypeValues = Object.values(EQUAL_ABSENCE_TYPES) as string[];
+const roleValues = Object.values(EQUAL_HANDOVER_PARTICIPANT_ROLES) as string[];
+
+function participantPositionValid(value: unknown): boolean {
+  return isEqualHandoverPosition(value);
+}
+
+function assertParticipantPositions(positions: readonly string[], label: string): void {
+  if (positions.length < 4) fail(`${label} must include the permanent-pair and incoming participants.`, 400);
+  const unique = new Set(positions);
+  if (unique.size !== positions.length) fail(`${label} contain duplicate positions.`, 400);
+  for (const core of Object.values(EQUAL_HANDOVER_POSITIONS)) {
+    if (!unique.has(core)) fail(`${label} must include all permanent participant positions.`, 400);
+  }
+  const additional = positions
+    .filter((position) => position.startsWith("outgoing_additional_"))
+    .map((position) => Number(position.slice("outgoing_additional_".length)))
+    .sort((a, b) => a - b);
+  for (let index = 0; index < additional.length; index += 1) {
+    if (additional[index] !== index + 1) {
+      fail(`${label} additional outgoing positions must be contiguous from 1.`, 400);
+    }
+  }
+}
 
 function assertAbsenceEvidence(value: unknown): EqualHandoverAbsence {
   const data = record(value, [
     "position", "technicianUid", "absenceType", "reportedDepartureTime",
     "recordedBy", "attestedByUid", "reason", "recordedRevision", "revision", "recordedAt",
   ], "absence declaration");
-  if (!positionValues.includes(data.position as string)) fail("Invalid absence position.", 400);
+  if (!participantPositionValid(data.position)) fail("Invalid absence position.", 400);
   if (!absenceTypeValues.includes(data.absenceType as string)) fail("Invalid absence type.", 400);
   identifier(data.technicianUid, "absence technician UID", 128);
   identifier(data.recordedBy, "absence recordedBy UID", 128);
@@ -209,20 +243,41 @@ export function assertEqualHandoverReportV2Content(value: unknown): EqualHandove
   }
   if (staff.incomingShiftId !== null) identifier(staff.incomingShiftId, "incoming shift ID");
 
-  if (!Array.isArray(data.participants) || data.participants.length !== 4) {
-    fail("Report must bind exactly four participant identities.", 400);
+  if (!Array.isArray(data.participants) || data.participants.length < 4) {
+    fail("Report must bind the permanent-pair and incoming participant identities.", 400);
   }
   const participants = data.participants.map((item) => {
-    const participant = record(item, ["position", "side", "uid", "name"], "report participant");
-    if (!positionValues.includes(participant.position as string)) fail("Invalid participant position.", 400);
+    const participant = recordWithOptional(
+      item,
+      ["position", "side", "uid", "name"],
+      ["role"],
+      "report participant",
+    );
+    if (!participantPositionValid(participant.position)) fail("Invalid participant position.", 400);
     if (participant.side !== EQUAL_HANDOVER_SIDES.OUTGOING && participant.side !== EQUAL_HANDOVER_SIDES.INCOMING) {
       fail("Invalid participant side.", 400);
+    }
+    if (participant.role !== undefined) {
+      if (!roleValues.includes(participant.role as string)) fail("Invalid participant role.", 400);
+      const expectedRole = String(participant.position).startsWith("outgoing_additional_")
+        ? EQUAL_HANDOVER_PARTICIPANT_ROLES.ADDITIONAL
+        : EQUAL_HANDOVER_PARTICIPANT_ROLES.PRIMARY;
+      if (participant.role !== expectedRole) fail("Participant role does not match its position.", 400);
+    }
+    const isAdditional = String(participant.position).startsWith("outgoing_additional_");
+    if (isAdditional && participant.side !== EQUAL_HANDOVER_SIDES.OUTGOING) {
+      fail("Additional participants must be on the outgoing side.", 400);
     }
     identifier(participant.uid, "participant UID", 128);
     if (participant.name !== null) text(participant.name, "participant name", 300);
     return participant as unknown as EqualHandoverReportV2Participant;
   });
   isSortedBy(participants, (item) => item.position, "participants");
+  assertParticipantPositions(participants.map((item) => item.position), "Report participants");
+  const participantUids = participants.map((item) => item.uid);
+  if (new Set(participantUids).size !== participantUids.length) {
+    fail("Report participants must be distinct.", 400);
+  }
 
   const slotLineage = record(data.slotLineage, [
     "outgoingSlotToken", "outgoingGeneration", "successorSlotToken", "successorGeneration",
@@ -232,15 +287,19 @@ export function assertEqualHandoverReportV2Content(value: unknown): EqualHandove
   nonNegative(slotLineage.outgoingGeneration, "outgoing generation");
   positive(slotLineage.successorGeneration, "successor generation");
 
-  if (!Array.isArray(data.attendance) || data.attendance.length !== 4) {
-    fail("Report attendance must cover exactly the four participants.", 400);
+  if (!Array.isArray(data.attendance) || data.attendance.length !== participants.length) {
+    fail("Report attendance must cover exactly the bound participants.", 400);
   }
   const attendance = data.attendance.map((item) => {
     const row = record(item, [
       "position", "side", "uid", "name", "clockIn", "clockOut", "reportingEvidence",
       "legacyAttendance", "hoursWorked", "payableHours", "departureProvenance", "absenceDeclared",
     ], "report attendance row");
-    if (!positionValues.includes(row.position as string)) fail("Invalid attendance position.", 400);
+    if (!participantPositionValid(row.position)) fail("Invalid attendance position.", 400);
+    const bound = participants.find((participant) => participant.position === row.position);
+    if (!bound || bound.uid !== row.uid || bound.side !== row.side) {
+      fail("Attendance row does not match its bound participant.", 400);
+    }
     identifier(row.uid, "attendance UID", 128);
     nullableTimestamp(row.clockIn, "attendance clock-in");
     nullableTimestamp(row.clockOut, "attendance clock-out");

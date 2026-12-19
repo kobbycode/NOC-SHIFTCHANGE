@@ -1,0 +1,12 @@
+﻿node.exe : npm error Missing script: "test:password-reauthentication"
+At line:1 char:1
++ & "C:\Users\Jonah\AppData\Local\Programs\nodejs/node.exe" "C:\Users\J ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (npm error Missi...authentication":String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+npm error
+npm error To see a list of scripts, run:
+npm error   npm run
+npm error A complete log of this run can be found in: 
+C:\Users\Jonah\AppData\Local\npm-cache\_logs\2026-12-12T13_54_16_504Z-debug-0.log

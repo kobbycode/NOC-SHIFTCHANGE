@@ -543,6 +543,10 @@ test("createShiftMember and G-C createShift share schedule preparation", async (
     shiftSource,
     /for \(let index = 0; index < 2; index \+= 1\)[\s\S]*?transaction\.create\(\s*primaryMemberRefs\[index\],[\s\S]*?transaction\.set\(\s*primaryScheduleRefs\[index\],[\s\S]*?markAssignmentActivity\(\s*transaction,\s*permanentTechnicianIds\[index\]/s
   );
+  assert.match(
+    shiftSource,
+    /filter\(\(uid\) => !authorization \|\| uid !== authorization\.authorizedTechnicianUid\)/
+  );
   assert.match(shiftSource, /action: "SHIFT_CREATED"/);
   assert.match(bindingSource, /NEXT_SHIFT_AUTHORIZATION_CONSUMED/);
   assert.doesNotMatch(

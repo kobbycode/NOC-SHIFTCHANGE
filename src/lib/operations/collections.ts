@@ -13,6 +13,8 @@ export const OPERATIONAL_COLLECTIONS = {
 
   SHIFT_MEMBERS: "shift_members",
 
+  SHIFT_MEMBER_ABSENCES: "shift_member_absences",
+
   SHIFT_ATTENDANCE: "shift_attendance",
 
   TASKS: "tasks",
@@ -24,6 +26,9 @@ export const OPERATIONAL_COLLECTIONS = {
 
   TECHNICIAN_SCHEDULES:
     "technician_schedules",
+
+  STANDING_ADDITIONAL_TECHNICIANS:
+    "standing_additional_technicians",
 
   TECHNICIAN_PAIRS:
     "technician_pairs",
@@ -95,6 +100,10 @@ export function getOperationalCollections() {
       OPERATIONAL_COLLECTIONS.SHIFT_MEMBERS
     ),
 
+    shiftMemberAbsences: db.collection(
+      OPERATIONAL_COLLECTIONS.SHIFT_MEMBER_ABSENCES
+    ),
+
     shiftAttendance: db.collection(
       OPERATIONAL_COLLECTIONS.SHIFT_ATTENDANCE
     ),
@@ -113,6 +122,10 @@ export function getOperationalCollections() {
 
     technicianSchedules: db.collection(
       OPERATIONAL_COLLECTIONS.TECHNICIAN_SCHEDULES
+    ),
+
+    standingAdditionalTechnicians: db.collection(
+      OPERATIONAL_COLLECTIONS.STANDING_ADDITIONAL_TECHNICIANS
     ),
 
     technicianPairs: db.collection(

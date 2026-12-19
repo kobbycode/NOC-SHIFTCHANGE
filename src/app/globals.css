@@ -249,6 +249,7 @@ body {
 }
 
 /* Reduced-motion: keep state changes immediate; preserve focus rings */
+@media (prefers-reduced-motion: reduce) {
 
 
   .sidebar-drawer,
@@ -269,6 +270,8 @@ body {
   }
 
 
+}
+
 /* Consistent box sizing */
 * {
   box-sizing: border-box;
@@ -288,4 +291,32 @@ textarea,
 summary,
 fieldset {
   border-radius: 0 !important;
+}
+
+/* Supervisor shift overview */
+.supervisor-shift-panel {
+  background: linear-gradient(115deg, var(--surface), color-mix(in srgb, var(--accent) 17%, var(--surface)));
+}
+
+.shift-status-active {
+  color: #166534;
+  background: #e7f5eb;
+  border-color: #a8d7b5;
+}
+
+:root.dark .shift-status-active {
+  color: #a7e9b7;
+  background: #173b29;
+  border-color: #326547;
+}
+
+/* Interactive controls */
+button:not(:disabled),
+input[type="button"]:not(:disabled),
+input[type="submit"]:not(:disabled),
+input[type="reset"]:not(:disabled),
+[role="button"]:not([aria-disabled="true"]),
+summary,
+a[href] {
+  cursor: pointer;
 }

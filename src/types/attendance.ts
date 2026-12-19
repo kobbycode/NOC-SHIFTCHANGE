@@ -18,6 +18,8 @@ export type AttendanceStatus =
 export const ATTENDANCE_PARTICIPATION_AUTHORITIES = {
   PRIMARY: "primary",
   TEMPORARY_AUTHORIZED: "temporary_authorized",
+  /** A standing additional morning technician assigned through the pair roster. */
+  STANDING_ADDITIONAL: "standing_additional",
 } as const;
 
 export type AttendanceParticipationAuthority =
