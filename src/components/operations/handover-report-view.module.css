@@ -1,0 +1,99 @@
+@media screen {
+  .report {
+    display: grid;
+    gap: 1.1rem;
+    color: var(--foreground);
+    min-width: 0;
+  }
+
+  .report > header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: clamp(1.3rem, 3vw, 2.4rem);
+    border: 1px solid var(--border);
+    border-radius: 1.25rem;
+    background: linear-gradient(115deg, var(--surface), color-mix(in srgb, var(--accent) 16%, var(--surface)));
+    box-shadow: 0 3px 12px rgb(0 0 0 / .04);
+  }
+
+  .report > header > div > p:first-child { color: var(--muted); letter-spacing: .15em; }
+  .report > header h1 { font-size: clamp(1.6rem, 3vw, 2.25rem); letter-spacing: -.04em; }
+  .subtitle { margin-top: .5rem; font-size: .95rem; }
+  .printButton {
+    display: inline-flex;
+    align-items: center;
+    gap: .5rem;
+    padding: .65rem .95rem;
+    border: 1px solid var(--border);
+    border-radius: .8rem;
+    background: var(--surface);
+    font-size: .875rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .printButton:hover, .sectionNav a:hover { border-color: var(--accent); background: var(--elevated); }
+  .sectionNav { display: flex; flex-wrap: wrap; gap: .5rem; }
+  .sectionNav a {
+    display: inline-flex;
+    align-items: center;
+    gap: .45rem;
+    border: 1px solid var(--border);
+    border-radius: 2rem;
+    padding: .5rem .85rem;
+    background: var(--surface);
+    color: var(--foreground);
+    font-size: .82rem;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+  }
+  .sectionNav svg { color: var(--accent); }
+  .summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .75rem; }
+  .summary > div {
+    display: flex;
+    flex-direction: column;
+    gap: .45rem;
+    padding: 1rem 1.15rem;
+    border: 1px solid var(--border);
+    border-radius: 1rem;
+    background: var(--surface);
+  }
+  .summary span { color: var(--muted); font-size: .78rem; }
+  .summary strong { font-size: 1.65rem; line-height: 1.2; font-weight: 650; }
+  .report > section, .report :global(.handover-final-evidence) > section {
+    min-width: 0;
+    padding: clamp(1rem, 2.3vw, 1.65rem);
+    border: 1px solid var(--border);
+    border-radius: 1.1rem;
+    background: var(--surface);
+    scroll-margin-top: 6rem;
+  }
+  .report :global(.handover-final-evidence) { display: grid; gap: 1rem; }
+  .report section > h2 {
+    padding-bottom: .75rem;
+    margin-bottom: .9rem;
+    border-bottom: 1px solid var(--border);
+    font-size: 1.12rem;
+    letter-spacing: -.02em;
+  }
+  .report dl > div { padding: .8rem 1rem; border-radius: .75rem; background: var(--elevated); }
+  .report dd { font-weight: 550; }
+  .report :is(th, td) { padding: .8rem .7rem; border-color: var(--border); vertical-align: top; }
+  .report th { background: var(--elevated); color: var(--muted); font-size: .75rem; font-weight: 650; }
+  .report table { border-collapse: separate; border-spacing: 0; }
+  .report :global(.overflow-x-auto) { border: 1px solid var(--border); border-radius: .8rem; }
+  .report section > :global(.rounded-lg) { background: var(--elevated); border-color: var(--border); border-radius: .85rem; }
+  .report section > ul { padding: .75rem 1rem; border-radius: .75rem; background: var(--elevated); line-height: 1.65; }
+  .report :is(a, button):focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+}
+
+@media screen and (max-width: 640px) {
+  .summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .report > header { flex-wrap: wrap; }
+}
+
+@media print {
+  .sectionNav, .summary, .printButton { display: none !important; }
+}

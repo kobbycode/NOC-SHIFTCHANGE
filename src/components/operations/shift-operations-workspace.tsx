@@ -1,6 +1,10 @@
 "use client";
 import { useState, type FormEvent } from "react";
 import { BroadcastWorkspace } from "./broadcast-workspace";
+import { ShiftReportOverview } from "./shift-operation-overviews";
+import { LogoLoader } from "@/components/layout/logo-loader";
+import { RefreshCw } from "lucide-react";
+import TechnicianTaskWorkspace from "@/components/tasks/technician-task-workspace";
 import Link from "next/link";
 import type { ShiftOperationEvent, ShiftOperationsView } from "@/types/shift-operations";
 import {
@@ -45,11 +49,11 @@ export function ShiftOperationsWorkspace({initial,section=DEFAULT_OPERATIONAL_SE
   const records=view.latest.filter(event=>event.kind===kind || (kind==="outside_broadcast"&&event.kind==="no_ob"));
   const sectionLabel=OPERATIONAL_SECTIONS.find(item=>item.key===section)?.label??"Shift operations";
   return <section className="space-y-6">
-    <div className="flex flex-wrap items-start justify-between gap-4"><div><p className="text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">Shift operations</p><h1 className="mt-1 text-2xl font-bold">{sectionLabel}</h1><p className="mt-1 text-sm text-[var(--muted)]">Shared shift records · Individual authorship · {view.events.length} history events</p></div><button className={buttonClass} onClick={refresh} disabled={saving}>Refresh records</button></div>
+    <div className="flex flex-wrap items-start justify-between gap-4"><div><p className="text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">Shift operations</p><h1 className="mt-1 text-2xl font-bold">{sectionLabel}</h1><p className="mt-1 text-sm text-[var(--muted)]">Shared shift records · Individual authorship · {view.events.length} history events</p></div><button className={`${buttonClass} inline-flex items-center gap-2`} onClick={refresh} disabled={saving}>{saving ? <LogoLoader size={17} /> : <RefreshCw size={16} aria-hidden="true" />} {saving ? "Working…" : "Refresh records"}</button></div>
     {!view.writable&&<p role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-amber-900">{lockReason??"Record entry is locked because handover has begun. Review the shared records below."}</p>}
     <nav aria-label="Shift operations sections" className="flex flex-wrap gap-2">{OPERATIONAL_SECTIONS.map(item=><Link key={item.key} href={item.href} aria-current={section===item.key?"page":undefined} className={`rounded-lg border px-3 py-2 text-sm ${section===item.key?"border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-foreground)]":"border-slate-300"}`}>{item.label}</Link>)}</nav>
     {error&&<p role="alert" className="rounded-lg border border-red-300 bg-red-50 p-4 text-red-800">{error}</p>}{message&&<p role="status" className="rounded-lg border border-green-300 bg-green-50 p-4 text-green-800">{message}</p>}
-    {section==="tasks"?<div className="rounded-xl border p-6"><p className="my-3">Use the existing task workspace for assignment responses, work updates, and completion.</p><Link className="text-blue-600 underline" href="/technician/tasks">Open my assigned tasks</Link></div>:section==="report"?<div className="space-y-4 rounded-xl border p-6"><p>Broadcast checks outstanding: {view.completeness.broadcastMissing.join(", ")||"None"}</p><p>Outside broadcasts: {view.completeness.outsideBroadcast === "missing" ? "No OB recorded" : label(view.completeness.outsideBroadcast)}</p><p>{view.latest.filter(item=>item.kind==="incident").length} faults and activities recorded by the shift team.</p><Link className="btn-accent inline-block rounded-lg px-4 py-2" href={`/technician/handovers/${encodeURIComponent(view.shiftId)}`}>Open consolidated handover report</Link></div>:<>
+    {section==="tasks"?<TechnicianTaskWorkspace embedded />:section==="report"?<ShiftReportOverview view={view} />:<>
       {section==="broadcast"&&<BroadcastWorkspace view={view} saving={saving} formVersion={formVersion} onSave={save} />}
       {section!=="broadcast"&&view.writable&&<form key={`${section}-${formVersion}-${editing?.id??"new"}`} onSubmit={save} className="space-y-4 rounded-xl border bg-[var(--surface)] p-5 dark:bg-slate-950">
         <h2 className="text-lg font-semibold">{editing?`Add chronological update · revision ${editing.revision}`:`New ${label(kind)}`}</h2><input type="hidden" name="kind" value={kind}/>

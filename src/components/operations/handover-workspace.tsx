@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { LogoLoader } from "@/components/layout/logo-loader";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type ReactNode } from "react";
 import { HandoverPageIntro, HandoverReportList } from "./handover-presentation";
@@ -26,7 +27,7 @@ export function HandoverWorkspace({ data, manager, children }: { data: HandoverW
         <label className="text-sm">Incoming permanent pair<select className={field} name="pairId" required><option value="">Select pair</option>{data.pairs.map(pair => <option key={pair.id} value={pair.id}>{pair.label}</option>)}</select></label>
         <label className="text-sm">Shift type<select className={field} name="shiftType"><option value="morning">Morning</option><option value="night">Night</option></select></label><div/>
         <label className="text-sm">Incoming start (local time)<input className={field} name="start" type="datetime-local" required/></label><label className="text-sm">Incoming end (local time)<input className={field} name="end" type="datetime-local" required/></label>
-        <button disabled={busy} className="btn-accent rounded-lg p-3">{busy ? "Preparing…" : "Reserve incoming pair"}</button></fieldset>
+        <button disabled={busy} className="btn-accent rounded-lg p-3">{busy ? <><LogoLoader size={16} /> Preparing…</> : "Reserve incoming pair"}</button></fieldset>
       </form>}{error && <p role="alert" className="text-red-700">{error}</p>}</section>}
     <HandoverReportList reports={data.reports} v2Reports={data.v2Reports} manager={manager} />
   </div>;

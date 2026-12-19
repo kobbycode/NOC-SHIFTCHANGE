@@ -2,6 +2,10 @@
 
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
+import Link from "next/link";
+import { ArrowRight, CalendarClock, ClipboardCheck, Lock, RadioTower, RefreshCw, Waves } from "lucide-react";
+import { LogoLoader } from "@/components/layout/logo-loader";
+import styles from "./handover-initiation-v2.module.css";
 import type { EqualHandoverInitiationContext } from "@/lib/operations/handover-initiation-v2";
 import { deriveSignatureParticipants } from "@/lib/operations/handover-form-v2-signature";
 import { HandoverSectionA } from "./handover-section-a";
@@ -245,10 +249,18 @@ export function EqualHandoverInitiationV2({ context }: { context: EqualHandoverI
     </div>
     : null;
 
-  return <div className="space-y-6">
-    <header className="space-y-1">
-      <p className="text-sm">Shift status {context.shiftStatus?.replaceAll("_", " ") ?? "unknown"}</p>
-      <p className="text-sm">Scheduled {clock(context.outgoingWindow.scheduledStart)} – {clock(context.outgoingWindow.scheduledEnd)}</p>
+  return <div className={styles.page}>
+    <header className={styles.hero}>
+      <div className={styles.titleGroup}>
+        <span className={styles.heroIcon}><ClipboardCheck size={25} aria-hidden="true" /></span>
+        <div><p className={styles.eyebrow}>Shift handover</p>
+          <h1>{context.step === "begin" ? "Begin handover" : "Handover workspace"}</h1>
+          <p className={styles.muted}>Prepare the outgoing shift for its next team.</p></div>
+      </div>
+      <div className={styles.shiftDetails}>
+        <span className={styles.status} data-active={context.shiftStatus === "active"}><span /> {context.shiftStatus?.replaceAll("_", " ") ?? "Unknown"}</span>
+        <span><CalendarClock size={16} aria-hidden="true" /> {clock(context.outgoingWindow.scheduledStart)} – {clock(context.outgoingWindow.scheduledEnd)}</span>
+      </div>
     </header>
 
     {notice && <p role="status" aria-live="polite" className="rounded-xl border border-green-600 p-3 text-sm text-green-800">{notice}</p>}
@@ -259,13 +271,24 @@ export function EqualHandoverInitiationV2({ context }: { context: EqualHandoverI
       <p className="mt-2">Add the missing records on the <a className="text-blue-600 underline" href="/technician/operations">shift operations page</a>, then begin the handover again. This shift is still active and operational edits remain open.</p>
     </section>}
 
-    {context.step === "begin" && <section aria-labelledby="v2-begin-heading" className="space-y-3 rounded-xl border p-5">
-      <h2 id="v2-begin-heading" className="text-lg font-semibold">Begin the handover</h2>
-      <p className="text-sm">Beginning the handover moves this shift to <strong>handover pending</strong> and locks further operational edits. Either outgoing technician may do this exactly once; if your colleague begins it first this action replays their state instead of creating a second handover.</p>
-      <p className="text-sm">All mandatory operational evidence (a verified broadcast observation for every station and outside-broadcast information or an explicit none declaration) must already be recorded — the server rejects an incomplete begin.</p>
-      <button type="button" disabled={busy} onClick={begin} aria-busy={busy} className="btn-accent rounded-lg p-3 disabled:opacity-60">
-        {busy ? "Working…" : "Begin handover"}
-      </button>
+    {context.step === "begin" && <section aria-labelledby="v2-begin-heading" className={styles.panel}>
+      <div><p className={styles.eyebrow}>Before you begin</p>
+        <h2 id="v2-begin-heading">Check the shift records</h2>
+        <p className={styles.muted}>Make sure these records are complete before starting the handover.</p></div>
+      <div className={styles.requirements}>
+        <article><span className={styles.icon}><RadioTower size={20} aria-hidden="true" /></span>
+          <h3>Station broadcast checks</h3><p>Record a verified observation for every station.</p></article>
+        <article><span className={styles.icon}><Waves size={20} aria-hidden="true" /></span>
+          <h3>Outside broadcasts</h3><p>Record the activity or declare that none occurred.</p></article>
+      </div>
+      <Link className={styles.textLink} href="/technician/operations">Review shift operations <ArrowRight size={15} aria-hidden="true" /></Link>
+      <div className={styles.actionBar}>
+        <div className={styles.titleGroup}><span className={styles.icon}><Lock size={19} aria-hidden="true" /></span>
+          <div><h3>What happens next</h3><p className={styles.muted}>The shift moves to handover pending and operational edits close. Either outgoing technician can begin it once.</p></div></div>
+        <button type="button" disabled={busy} onClick={begin} aria-busy={busy} className={styles.primary}>
+          {busy ? <LogoLoader size={18} /> : <ClipboardCheck size={17} aria-hidden="true" />} {busy ? "Starting…" : "Begin handover"}
+        </button>
+      </div>
     </section>}
 
     {context.step === "reserve" && <>
@@ -325,7 +348,7 @@ export function EqualHandoverInitiationV2({ context }: { context: EqualHandoverI
 
     {context.step === "reserve" && <section aria-labelledby="v2-reserve-heading" className="space-y-3 rounded-xl border p-5">
       <h2 id="v2-reserve-heading" className="text-lg font-semibold">Reserve the incoming pair</h2>
-      <p className="text-sm">The incoming pair is the one selected in Section A. Reserve its shift window; this creates the v2 reservation and opens the consolidated report for review. The incoming shift itself is only activated when a reserved incoming technician accepts with their own password.</p>
+      <p className="text-sm">The pair you chose in Section A gets its shift time reserved. This creates a v2 reservation and opens the review report. The shift only starts when the incoming technician accepts it using their password.</p>
       {candidates.length > 0 && <form className="grid gap-3 sm:grid-cols-2" aria-busy={busy} onSubmit={event => { event.preventDefault(); void reserve(event.currentTarget as HTMLFormElement); }}>
         <fieldset disabled={busy} className="contents">
           <label className="text-sm">Shift type
@@ -356,6 +379,6 @@ export function EqualHandoverInitiationV2({ context }: { context: EqualHandoverI
       <p className="italic">These conditions are display-only. The server re-derives every authorization and prerequisite before it records anything.</p>
     </section>}
 
-    <p className="text-sm">If you expected an existing handover, <button type="button" className="text-blue-600 underline" onClick={() => router.refresh()}>reload this view from the server</button>.</p>
+    <div className={styles.refresh}><span>Expecting an existing handover?</span><button type="button" onClick={() => router.refresh()}><RefreshCw size={15} aria-hidden="true" /> Refresh view</button></div>
   </div>;
 }

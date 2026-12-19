@@ -17,6 +17,7 @@ import {
 import {
   getOperationalCollections,
 } from "@/lib/operations/collections";
+import { getReservedMorningCoverageUids } from "@/lib/operations/morning-coverage-store";
 
 export const runtime = "nodejs";
 
@@ -143,6 +144,7 @@ export async function GET() {
     const [
       snapshot,
       pairMembershipSnapshot,
+      morningCoverageUids,
     ] = await Promise.all([
       db
         .collection("users")
@@ -150,6 +152,7 @@ export async function GET() {
         .get(),
 
       technicianPairMemberships.get(),
+      getReservedMorningCoverageUids(),
     ]);
 
     const reservedTechnicianUids =
@@ -189,7 +192,7 @@ export async function GET() {
       if (
         reservedTechnicianUids.has(
           document.id
-        )
+        ) || morningCoverageUids.has(document.id)
       ) {
         continue;
       }

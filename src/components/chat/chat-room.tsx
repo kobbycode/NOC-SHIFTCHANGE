@@ -1,5 +1,7 @@
 "use client";
 
+import { InlineLoading } from "@/components/layout/inline-loading";
+
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { ArrowDown, AtSign, FileText, MoreHorizontal, Paperclip, Pin, Plus, RefreshCw, Reply, Search, Send, Smile, Star, UsersRound, X } from "lucide-react";
 import { ChatMessageActions } from "./chat-message-actions";
@@ -335,7 +337,7 @@ export function ChatRoom({ viewer, initialMessages, channel, active }: { viewer:
         <div className="flex items-center justify-between"><h2 className="font-semibold">Message info</h2>
           <button type="button" aria-label="Close message info" onClick={() => setReceiptMessage(null)}><X size={17} /></button></div>
         <p className="mt-1 text-[var(--muted)]">Read by</p>
-        {readers === null ? <p>Loading…</p> : readers.length ? <ul>{readers.map(reader => <li key={reader.uid}>{reader.name}{reader.readAt ? " · Last chat read " + new Date(reader.readAt).toLocaleString() : ""}</li>)}</ul> : <p>No read receipts yet.</p>}
+        {readers === null ? <InlineLoading label="Loading" /> : readers.length ? <ul>{readers.map(reader => <li key={reader.uid}>{reader.name}{reader.readAt ? " · Last chat read " + new Date(reader.readAt).toLocaleString() : ""}</li>)}</ul> : <p>No read receipts yet.</p>}
       </section>}
       {focusedMessage && <section className="border-b border-[var(--border)] bg-[var(--elevated)] px-4 py-3 text-sm">
         <div className="flex items-center justify-between gap-2">

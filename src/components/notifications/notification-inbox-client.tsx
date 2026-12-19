@@ -1,5 +1,7 @@
 "use client";
 
+import { InlineLoading } from "@/components/layout/inline-loading";
+
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowUpRight, Bell, BellRing, CheckCheck, ClipboardList, Clock3, Inbox, RefreshCw } from "lucide-react";
@@ -113,7 +115,7 @@ export function NotificationInboxClient() {
     </nav>
 
     {error && <p className="notification-error" role="alert">Couldn’t refresh notifications. <button type="button" onClick={() => void refresh()}>Try again</button></p>}
-    {loading ? <p className="notification-empty" role="status">Loading notifications…</p> : <>
+    {loading ? <div className="notification-empty"><InlineLoading label="Loading notifications" /></div> : <>
       {filter !== "history" && <section className="notification-section">
         <header><ClipboardList size={19} aria-hidden="true" /><h2>Needs your action</h2><span>{pending.length}</span></header>
         {pending.length ? <div className="notification-rows">{pending.map(item => notificationRow(item, true))}</div> :

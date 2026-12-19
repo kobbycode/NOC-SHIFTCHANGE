@@ -1,6 +1,7 @@
 "use client";
 
 import { LogoLoader } from "@/components/layout/logo-loader";
+import { InlineLoading } from "@/components/layout/inline-loading";
 
 // Phase 8C.6 — the operator surface for abandoning a stalled equal handover.
 //
@@ -729,7 +730,7 @@ export function HandoverRecoveryPanel({
       ) : null}
 
       {loading ? (
-        <p className="mt-3 text-sm text-[var(--muted)]">Classifying the current evidence…</p>
+        <div className="mt-3 text-sm text-[var(--muted)]"><InlineLoading label="Classifying the current evidence" /></div>
       ) : eligibility === null ? null : (
         <div className="mt-4 space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">

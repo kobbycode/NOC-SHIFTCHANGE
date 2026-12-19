@@ -5,6 +5,7 @@ import type { EqualHandoverReportState } from "@/lib/operations/equal-handover-r
 import type { EqualHandoverReportV2Content } from "@/types/handover-report-v2";
 import { reportAttendanceLabels, reportNoticeCategory } from "@/lib/operations/handover-report-attendance-view";
 import { PasswordInput } from "@/components/ui/password-input";
+import { InlineLoading } from "@/components/layout/inline-loading";
 
 import { IncomingAcceptanceAtomicPanel } from "./incoming-acceptance-atomic";
 import {
@@ -432,6 +433,7 @@ export function EqualHandoverWorkflowV2({ uid, initialState, atomicAcceptanceEna
   }
 
   return <div className="space-y-6">
+    {busy && <div className="print:hidden"><InlineLoading label="Updating handover" /></div>}
     <header className="relative overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 sm:p-6">
       <span aria-hidden className="absolute inset-y-0 left-0 w-1.5 bg-gradient-to-b from-[var(--accent)] via-[var(--accent)] to-[var(--signal-blue)]" />
       <div className="pl-3 sm:pl-4">

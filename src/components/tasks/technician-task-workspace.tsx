@@ -19,6 +19,10 @@ import {
 import type {
   TaskListResult,
 } from "@/lib/tasks/task-api-types";
+import { CheckCircle2, ClipboardList, Clock3, ListTodo, RefreshCw } from "lucide-react";
+import { LogoLoader } from "@/components/layout/logo-loader";
+import { PageLoading } from "@/components/layout/page-loading";
+import styles from "./technician-task-workspace.module.css";
 
 type TaskItem =
   TaskListResult["tasks"][number];
@@ -148,7 +152,8 @@ function matchesFilter(
  * Technician Task Workspace.
  */
 
-export default function TechnicianTaskWorkspace() {
+export default function TechnicianTaskWorkspace({ embedded = false }: { embedded?: boolean }) {
+  const Title = embedded ? "h2" : "h1";
   /*
    * Authoritative task data.
    */
@@ -655,178 +660,30 @@ export default function TechnicianTaskWorkspace() {
    */
 
   return (
-    <div className="space-y-6">
-      {/* Page header */}
-
-      <header
-        className="
-          flex flex-wrap
-          items-center
-          justify-between
-          gap-4
-        "
-      >
-        <div>
-          <h1
-            className="
-              text-2xl
-              font-bold
-              text-slate-900
-              dark:text-white
-            "
-          >
-            My Tasks
-          </h1>
-
-          <p
-            className="
-              mt-1
-              text-sm
-              text-[var(--muted)]
-              dark:text-slate-400
-            "
-          >
-            View and manage your assigned
-            operational tasks.
-          </p>
+    <div className={styles.workspace}>
+      <header className={styles.hero}>
+        <div className={styles.heading}>
+          <span className={styles.heroIcon}><ListTodo size={25} aria-hidden="true" /></span>
+          <div><p className={styles.eyebrow}>Technician workspace</p>
+            <Title>My tasks</Title><p className={styles.muted}>Review assignments and manage your shift work.</p></div>
         </div>
-
-        <button
-          type="button"
-          onClick={() => {
-            if (
-              operationInProgress.current
-            ) {
-              return;
-            }
-
-            clearFeedback();
-
-            void loadTasks();
-          }}
-          disabled={
-            loading ||
-            refreshing ||
-            operationBusy
-          }
-          className="
-            btn-accent
-            rounded-xl
-            px-4 py-2
-            text-sm
-            font-medium
-            disabled:cursor-not-allowed
-            disabled:opacity-50
-          "
-        >
-          {refreshing
-            ? "Refreshing..."
-            : "Refresh Tasks"}
+        <button type="button" className={styles.refresh} disabled={loading || refreshing || operationBusy}
+          onClick={() => { if (operationInProgress.current) return; clearFeedback(); void loadTasks(); }}>
+          {refreshing ? <LogoLoader size={17} /> : <RefreshCw size={16} aria-hidden="true" />}
+          {refreshing ? "Refreshing…" : "Refresh tasks"}
         </button>
       </header>
-
-      {/* Task summary */}
-
-      <div
-        className="
-          grid grid-cols-1
-          gap-4
-          sm:grid-cols-3
-        "
-      >
-        {[
-          {
-            label:
-              "Pending Acceptance",
-            count:
-              pendingCount,
-          },
-          {
-            label:
-              "Active Tasks",
-            count:
-              activeCount,
-          },
-          {
-            label:
-              "Completed Tasks",
-            count:
-              completedCount,
-          },
-        ].map(
-          (summary) => (
-            <div
-              key={summary.label}
-              className="
-                rounded-2xl
-                border
-                border-[var(--border)]
-                bg-[var(--surface)]
-                p-5
-                dark:border-slate-800
-                dark:bg-slate-950
-              "
-            >
-              <p
-                className="
-                  text-sm
-                  text-[var(--muted)]
-                "
-              >
-                {summary.label}
-              </p>
-
-              <p
-                className="
-                  mt-2
-                  text-3xl
-                  font-bold
-                  text-slate-900
-                  dark:text-white
-                "
-              >
-                {summary.count}
-              </p>
-            </div>
-          )
-        )}
+      <div className={styles.summary}>
+        {[{ label: "Pending acceptance", count: pendingCount, icon: Clock3 },
+          { label: "Active tasks", count: activeCount, icon: ClipboardList },
+          { label: "Completed tasks", count: completedCount, icon: CheckCircle2 }].map(({ label, count, icon: Icon }) =>
+          <div className={styles.summaryCard} key={label}><span className={styles.icon}><Icon size={20} aria-hidden="true" /></span>
+            <span className={styles.muted}>{label}</span><strong>{loading ? "—" : count}</strong></div>)}
       </div>
-
-      {/* Task filters */}
-
-      <div
-        className="
-          flex flex-wrap
-          gap-2
-        "
-      >
-        {FILTERS.map(
-          (option) => (
-            <button
-              key={option.value}
-              type="button"
-              onClick={() =>
-                setFilter(
-                  option.value
-                )
-              }
-              aria-pressed={
-                filter ===
-                option.value
-              }
-              className={
-                filter ===
-                option.value
-                  ? "btn-accent rounded-xl px-4 py-2 text-sm font-medium"
-                  : "rounded-xl bg-[var(--elevated)] px-4 py-2 text-sm text-slate-700 dark:bg-slate-800 dark:text-slate-200"
-              }
-            >
-              {option.label}
-            </button>
-          )
-        )}
-      </div>
-
+      <nav aria-label="Filter tasks" className={styles.filters}>
+        {FILTERS.map(option => <button key={option.value} type="button" aria-pressed={filter === option.value}
+          onClick={() => setFilter(option.value)}>{option.label}</button>)}
+      </nav>
       {/* General retrieval errors */}
 
       {error && (
@@ -996,7 +853,7 @@ export default function TechnicianTaskWorkspace() {
             dark:border-slate-800
           "
         >
-          Loading assigned tasks...
+          <PageLoading label="Loading assigned tasks" />
         </div>
       ) : visibleTasks.length === 0 ? (
         <div
@@ -1012,7 +869,7 @@ export default function TechnicianTaskWorkspace() {
         >
           {error
             ? "Tasks could not be loaded."
-            : "No tasks found for this filter."}
+            : <div className={styles.empty}><ListTodo size={28} aria-hidden="true" /><strong>No tasks in this view</strong><span>Try another filter or refresh your assignments.</span></div>}
         </div>
       ) : (
         <div
@@ -1091,17 +948,7 @@ export default function TechnicianTaskWorkspace() {
 
               return (
                 <article
-                  key={task.id}
-                  className="
-                    rounded-2xl
-                    border
-                    border-[var(--border)]
-                    bg-[var(--surface)]
-                    p-5
-                    shadow-sm
-                    dark:border-slate-800
-                    dark:bg-slate-950
-                  "
+                  key={task.id} className={styles.taskCard} data-priority={task.priority} data-status={task.status}
                 >
                   {/* Task status and priority */}
 

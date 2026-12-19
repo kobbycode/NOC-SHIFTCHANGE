@@ -1,5 +1,7 @@
 "use client";
 
+import { ShiftMorningCoverage } from "@/components/operations/shift-morning-coverage";
+
 import { LogoLoader } from "@/components/layout/logo-loader";
 
 
@@ -837,6 +839,11 @@ export function SupervisorShiftWorkspace() {
                 </div>
 
               </dl>
+
+              {selectedShift.shiftType === "morning" &&
+                ["scheduled", "active", "handover_pending"].includes(selectedShift.status) && (
+                  <ShiftMorningCoverage key={selectedShift.id} shiftId={selectedShift.id} />
+                )}
 
               <Link
                 href="/supervisor/handovers"

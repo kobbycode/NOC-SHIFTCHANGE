@@ -5,6 +5,9 @@ import type { FormEvent } from "react";
 import type { HandoverReportView } from "@/types/handover-report";
 import type { UserRole } from "@/types/auth";
 import { PasswordInput } from "@/components/ui/password-input";
+import { LogoLoader } from "@/components/layout/logo-loader";
+import { InlineLoading } from "@/components/layout/inline-loading";
+import { ClipboardCheck, RefreshCw } from "lucide-react";
 
 import { HandoverReport } from "./handover-report-view";
 
@@ -54,10 +57,11 @@ export function HandoverWorkflow({ initialReport, uid, role }: { initialReport: 
   }
   function form(event: FormEvent<HTMLFormElement>) { event.preventDefault(); return new FormData(event.currentTarget); }
   return <div className="space-y-5">
-    <section className="print:hidden space-y-4 rounded-xl border bg-[var(--surface)] p-5 dark:bg-slate-950" aria-busy={busy}>
-      <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-xl font-semibold">Handover review and actions</h2><button className={button} disabled={busy} onClick={() => void act(null)}>Refresh report</button></div>
+    <section className="handover-review-panel print:hidden space-y-4 rounded-2xl border bg-[var(--surface)] p-5" aria-busy={busy}>
+      <div className="flex flex-wrap items-center justify-between gap-3"><div className="flex items-center gap-3"><span className="handover-review-icon"><ClipboardCheck size={21} aria-hidden="true" /></span><h2 className="text-xl font-semibold">Handover review and actions</h2></div><button className={`${button} inline-flex items-center gap-2`} disabled={busy} onClick={() => void act(null)}>{busy ? <LogoLoader size={17} /> : <RefreshCw size={16} aria-hidden="true" />} {busy ? "Working…" : "Refresh report"}</button></div>
       <p className="text-sm">Review sections A–E and pending work before confirming. Report revisions invalidate earlier confirmations. Task acceptance remains a separate action.</p>
       {message && <p role="status" className="text-green-700">{message}</p>}{error && <p role="alert" className="text-red-700">{error}</p>}
+      {busy && <InlineLoading label="Updating handover" />}
       {handover && <p className="text-sm">Revision {handover.revision} · {handover.lifecycleStatus.replaceAll("_", " ")} · {report.participants.filter(person => person.state !== "awaiting_confirmation").length}/4 participant positions resolved</p>}
       {handover?.reportBinding && <div className="rounded-lg bg-[var(--elevated)] p-3 text-xs dark:bg-slate-900"><p>The reviewed report is frozen and each confirmation is bound to that frozen evidence.</p></div>}
       {!handover && <p>Supervisor: reserve the incoming permanent pair from the Handovers screen after beginning handover in Shift Management.</p>}

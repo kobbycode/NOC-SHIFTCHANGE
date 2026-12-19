@@ -71,8 +71,10 @@ export function TaskAssignmentForm({
 
   useEffect(() => {
     let active = true;
+    let requestId = 0;
 
     async function loadTechnicians() {
+      const currentRequest = ++requestId;
       setLoading(true);
       setError(null);
       setTechnicians([]);
@@ -81,15 +83,16 @@ export function TaskAssignmentForm({
         const result =
           await getEligibleTechnicians();
 
-        if (!active) {
+        if (!active || currentRequest !== requestId) {
           return;
         }
 
         setTechnicians(
           result.technicians
         );
+        setTechnicianUid((uid) => result.technicians.some((person) => person.uid === uid) ? uid : "");
       } catch (caughtError) {
-        if (!active) {
+        if (!active || currentRequest !== requestId) {
           return;
         }
 
@@ -99,16 +102,21 @@ export function TaskAssignmentForm({
             : "Unable to retrieve eligible technicians."
         );
       } finally {
-        if (active) {
+        if (active && currentRequest === requestId) {
           setLoading(false);
         }
       }
     }
 
     void loadTechnicians();
+    const refresh = () => { void loadTechnicians(); };
+    window.addEventListener("morning-coverage-changed", refresh);
+    window.addEventListener("focus", refresh);
 
     return () => {
       active = false;
+      window.removeEventListener("morning-coverage-changed", refresh);
+      window.removeEventListener("focus", refresh);
     };
   }, []);
 

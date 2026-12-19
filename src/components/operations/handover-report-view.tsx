@@ -3,6 +3,8 @@
 import type { HandoverReportView } from "@/types/handover-report";
 import { StationLogo } from "@/components/stations/station-logo";
 import { formatDateTime } from "@/lib/format";
+import { ClipboardList, FileCheck2, ListChecks, Printer, Radio, Users } from "lucide-react";
+import styles from "./handover-report-view.module.css";
 
 // Report times are shown the same way as the rest of the console: an absolute
 // Accra date and time instead of a raw ISO timestamp. An unparseable value is
@@ -18,20 +20,26 @@ const label = (value: string) => value.replaceAll("_", " ");
 export function HandoverReport({ report }: { report: HandoverReportView }) {
   const { content, handover } = report;
   const { staff, operations } = content;
+  const sections = [
+    ["staff", "Staff", Users], ["attendance", "Attendance", FileCheck2],
+    ["broadcast", "Broadcasts", Radio], ["work", "Activities", ClipboardList],
+    ["outside", "Outside broadcasts", Radio], ["tasks", "Tasks", ClipboardList],
+    ["completeness", "Readiness", ListChecks],
+  ] as const;
   const staffName = (uid: string | null | undefined) =>
     uid
       ? [...staff.outgoing, ...staff.incoming].find(person => person.uid === uid)?.name ?? "Staff member unavailable"
       : "Staff member unavailable";
 
   return (
-    <article className="handover-print space-y-6 rounded-xl border bg-[var(--surface)] p-5 text-slate-900 sm:p-8 dark:bg-slate-950 dark:text-slate-100">
+    <article className={`handover-print ${styles.report}`}>
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <p className="text-xs font-semibold uppercase tracking-widest text-blue-600">
             Technical Department
           </p>
           <h1 className="mt-2 text-2xl font-bold">Shift Handover Report</h1>
-          <p className="mt-2 text-sm">
+          <p className={styles.subtitle}>
             {staff.shiftDate} · {label(staff.shiftType)} ·{" "}
             {report.frozen
               ? "Frozen report evidence"
@@ -43,14 +51,26 @@ export function HandoverReport({ report }: { report: HandoverReportView }) {
         </div>
         <button
           type="button"
-          className="print:hidden rounded-lg border px-4 py-2"
+          className={`print:hidden ${styles.printButton}`}
           onClick={() => window.print()}
         >
-          Print / Save as PDF
+          <Printer size={16} aria-hidden="true" /> Print / Save as PDF
         </button>
       </header>
 
-      <section>
+      <nav className={styles.sectionNav} aria-label="Report sections">
+        {sections.map(([id, title, Icon]) => <a key={id} href={`#report-${id}`}>
+          <Icon size={16} aria-hidden="true" /> {title}
+        </a>)}
+      </nav>
+      <div className={styles.summary}>
+        <div><span>Technicians listed</span><strong>{content.attendance.length}</strong></div>
+        <div><span>Broadcast stations</span><strong>{operations.broadcast.length}</strong></div>
+        <div><span>Pending tasks</span><strong>{content.pendingTasks.length}</strong></div>
+        <div><span>Required items outstanding</span><strong>{content.completeness.blockers.length}</strong></div>
+      </div>
+
+      <section id="report-staff">
         <h2 className="mb-3 text-lg font-semibold">A. Staff information</h2>
         <dl className="grid gap-4 text-sm sm:grid-cols-2 [&_dt]:mb-1">
           <div>
@@ -93,7 +113,7 @@ export function HandoverReport({ report }: { report: HandoverReportView }) {
         </dl>
       </section>
 
-      <section>
+      <section id="report-attendance">
         <h2 className="mb-3 text-lg font-semibold">
           B. Attendance and reporting
         </h2>
@@ -140,7 +160,7 @@ export function HandoverReport({ report }: { report: HandoverReportView }) {
         </p>
       </section>
 
-      <section>
+      <section id="report-broadcast">
         <h2 className="mb-3 text-lg font-semibold">C. Broadcast status</h2>
         <div className="overflow-x-auto">
           <table className="broadcast-report-table w-full text-left text-sm">
@@ -190,7 +210,7 @@ export function HandoverReport({ report }: { report: HandoverReportView }) {
         </div>
       </section>
 
-      <section>
+      <section id="report-work">
         <h2 className="mb-3 text-lg font-semibold">
           D. Faults and technical activities
         </h2>
@@ -233,7 +253,7 @@ export function HandoverReport({ report }: { report: HandoverReportView }) {
           ))}
       </section>
 
-      <section>
+      <section id="report-outside">
         <h2 className="mb-3 text-lg font-semibold">E. Outside broadcasts</h2>
         <p className="mb-3 text-sm">
           Section status: {label(operations.completeness.outsideBroadcast)}
@@ -291,7 +311,7 @@ export function HandoverReport({ report }: { report: HandoverReportView }) {
           ))}
       </section>
 
-      <section>
+      <section id="report-tasks">
         <h2 className="mb-3 text-lg font-semibold">Pending tasks</h2>
         {content.pendingTasks.length === 0 &&
           <p className="text-sm">No unfinished tasks linked to this shift.</p>}
@@ -321,7 +341,7 @@ export function HandoverReport({ report }: { report: HandoverReportView }) {
         </p>
       </section>
 
-      <section>
+      <section id="report-completeness">
         <h2 className="mb-3 text-lg font-semibold">Completeness</h2>
         {content.completeness.blockers.length === 0 ? (
           <p className="text-sm">Required operational and work sections are complete.</p>

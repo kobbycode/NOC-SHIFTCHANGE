@@ -1,6 +1,8 @@
 "use client";
 
 import { useConfirmAction } from "@/components/layout/action-dialog-provider";
+import { PageLoading } from "@/components/layout/page-loading";
+import { LogoLoader } from "@/components/layout/logo-loader";
 
 import {
   type FormEvent,
@@ -25,7 +27,7 @@ import {
   TECHNICIAN_PAIR_STATUSES,
 } from "@/types/technician-pair";
 
-import { SupervisorStandingAdditionalTechnicians } from "@/components/operations/supervisor-standing-additional-technicians";
+import { MorningCoverageWorkspace } from "@/components/operations/morning-coverage-workspace";
 
 import {
   createTechnicianPair,
@@ -291,7 +293,12 @@ export function SupervisorTechnicianPairWorkspace() {
 
   useEffect(() => {
     void loadWorkspace();
-    return () => { workspaceRequestId.current += 1; };
+    const refreshCoverage = () => { void loadWorkspace(); };
+    window.addEventListener("morning-coverage-changed", refreshCoverage);
+    return () => {
+      workspaceRequestId.current += 1;
+      window.removeEventListener("morning-coverage-changed", refreshCoverage);
+    };
   }, [loadWorkspace]);
 
   async function refreshWorkspace() {
@@ -549,15 +556,14 @@ export function SupervisorTechnicianPairWorkspace() {
   if (loading) {
     return (
       <section className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-6 shadow-sm">
-        <p className="text-sm text-slate-600">
-          Loading technician pairs...
-        </p>
+        <PageLoading label="Loading technician pairs" />
       </section>
     );
   }
 
   return (
     <section className="space-y-4">
+      <MorningCoverageWorkspace />
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm">
         <div>
           <h2 className="text-lg font-semibold text-slate-950">
@@ -589,9 +595,7 @@ export function SupervisorTechnicianPairWorkspace() {
           }
           className="rounded-lg border border-slate-300 bg-[var(--surface)] px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-[var(--elevated)] disabled:cursor-not-allowed disabled:opacity-60"
         >
-          {refreshing
-            ? "Refreshing..."
-            : "Refresh"}
+          {refreshing ? <><LogoLoader size={16} /> Refreshing…</> : "Refresh"}
         </button>
       </div>
 
@@ -1004,13 +1008,6 @@ export function SupervisorTechnicianPairWorkspace() {
                 </div>
               ) : null}
 
-              {/* Standing Additional Morning Technicians Management */}
-              {pair.status === TECHNICIAN_PAIR_STATUSES.ACTIVE ? (
-                <SupervisorStandingAdditionalTechnicians
-                  pairId={pair.id}
-                  pairTechnicians={pair.technicians}
-                />
-              ) : null}
             </article>
           ))}
         </div>
