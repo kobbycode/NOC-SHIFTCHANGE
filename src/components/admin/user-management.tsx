@@ -1,5 +1,7 @@
 "use client";
 
+import { LogoLoader } from "@/components/layout/logo-loader";
+
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 
 import {
@@ -401,7 +403,7 @@ export function UserManagement({
             aria-label="Refresh user list"
             className="grid size-11 shrink-0 place-items-center rounded-lg border border-[var(--border)] hover:bg-[var(--elevated)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] disabled:opacity-50"
           >
-            <RefreshCw size={18} aria-hidden="true" className={loading ? "motion-safe:animate-spin" : undefined} />
+            {loading ? <LogoLoader size={18} /> : <RefreshCw size={18} aria-hidden="true" />}
           </button>
         </div>
 

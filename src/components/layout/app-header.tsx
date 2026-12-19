@@ -1,11 +1,13 @@
 "use client";
 
+import { LogoLoader } from "@/components/layout/logo-loader";
+
+
 import {
   Check,
   ChevronDown,
   Search,
   LayoutGrid,
-  LoaderCircle,
   Lock,
   LogOut,
   Menu,
@@ -395,7 +397,7 @@ export function AppHeader({
 
               {accountsLoading && (
                 <p className="flex items-center gap-2 border-b border-[var(--border)] px-4 py-3 text-xs text-[var(--muted)]">
-                  <LoaderCircle size={14} className="animate-spin" aria-hidden="true" />
+                  <LogoLoader size={14} className="animate-spin" aria-hidden="true" />
                   Loading signed-in accounts…
                 </p>
               )}
@@ -442,7 +444,7 @@ export function AppHeader({
                             aria-label="Current account"
                           />
                         )}{isBusy && !isActive && (
-                          <LoaderCircle
+                          <LogoLoader
                             size={16}
                             className="mt-1 shrink-0 animate-spin"
                             aria-label="Switching account"
@@ -599,7 +601,7 @@ export function AppHeader({
                 >
                   {busy === passwordTarget.slot ? (
                     <>
-                      <LoaderCircle size={14} className="animate-spin" aria-hidden="true" />
+                      <LogoLoader size={14} className="animate-spin" aria-hidden="true" />
                       Switching…
                     </>
                   ) : (

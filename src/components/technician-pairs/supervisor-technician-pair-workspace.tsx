@@ -1,5 +1,7 @@
 "use client";
 
+import { useConfirmAction } from "@/components/layout/action-dialog-provider";
+
 import {
   type FormEvent,
   useCallback,
@@ -143,6 +145,7 @@ function statusLabel(
 }
 
 export function SupervisorTechnicianPairWorkspace() {
+  const confirmAction = useConfirmAction();
   const [
     pairs,
     setPairs,
@@ -486,7 +489,7 @@ export function SupervisorTechnicianPairWorkspace() {
     }
 
     const confirmed =
-      window.confirm(
+      await confirmAction(
         `Deactivate the permanent pair for ${technicianLabel(pair, 0)} and ${technicianLabel(pair, 1)}? This releases both pair reservations. It does not block either technician, delete the historical pair record, or mark shift attendance.`
       );
 

@@ -1,5 +1,8 @@
 "use client";
 
+import { LogoLoader } from "@/components/layout/logo-loader";
+
+
 import {
   useEffect,
   useRef,
@@ -9,9 +12,7 @@ import {
 
 import {
   AlertCircle,
-  CheckCircle2,
-  Loader2,
-  UserPlus,
+  CheckCircle2,  UserPlus,
 } from "lucide-react";
 
 import {
@@ -357,7 +358,7 @@ export function TaskAssignmentForm({
         >
           {submitting ? (
             <>
-              <Loader2
+              <LogoLoader
                 size={16}
                 className="animate-spin"
                 aria-hidden="true"

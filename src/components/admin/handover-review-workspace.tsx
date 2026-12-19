@@ -1,5 +1,7 @@
 "use client";
 
+import { LogoLoader } from "@/components/layout/logo-loader";
+
 import {
   useCallback,
   useEffect,
@@ -778,7 +780,7 @@ export function HandoverReviewWorkspace({ actorUid }: { actorUid: string }) {
               }}
               className={`grid size-11 shrink-0 place-items-center ${secondaryButtonClass}`}
             >
-              <RefreshCw size={18} aria-hidden="true" className={queueLoading ? "motion-safe:animate-spin" : undefined} />
+              {queueLoading ? <LogoLoader size={18} /> : <RefreshCw size={18} aria-hidden="true" />}
             </button>
           </div>
 

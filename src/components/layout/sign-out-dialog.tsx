@@ -1,8 +1,10 @@
 "use client";
 
+import { LogoLoader } from "@/components/layout/logo-loader";
+
+
 import { useState, type RefObject } from "react";
 import { useRouter } from "next/navigation";
-import { LoaderCircle } from "lucide-react";
 
 import { ROLE_HOME, isUserRole } from "@/types/auth";
 
@@ -102,7 +104,7 @@ export function SignOutDialog({ dialogRef, onSignedOut }: SignOutDialogProps) {
           onClick={() => void handleLogout()}
           className="btn-accent inline-flex min-h-11 items-center gap-2 rounded-lg px-4 text-sm font-semibold disabled:opacity-50"
         >
-          {loggingOut && <LoaderCircle size={17} className="motion-safe:animate-spin" aria-hidden="true" />}
+          {loggingOut && <LogoLoader size={17} className="motion-safe:animate-spin" aria-hidden="true" />}
           {loggingOut ? "Signing out…" : "Sign out"}
         </button>
       </div>

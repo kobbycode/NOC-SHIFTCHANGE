@@ -1,5 +1,9 @@
-
 "use client";
+
+import { LogoLoader } from "@/components/layout/logo-loader";
+
+
+import { useConfirmAction } from "@/components/layout/action-dialog-provider";
 
 import {
   useCallback,
@@ -12,7 +16,6 @@ import {
   AlertCircle,
   CheckCircle2,
   ClipboardList,
-  Loader2,
   RefreshCw,
   RotateCcw,
 } from "lucide-react";
@@ -36,6 +39,7 @@ import { TaskAssignmentForm } from "./task-assignment-form";
 import { TaskCreationForm } from "./task-creation-form";
 
 export function SupervisorTaskWorkspace() {
+  const confirmAction = useConfirmAction();
   /*
    * Task creation form visibility.
    *
@@ -266,7 +270,7 @@ export function SupervisorTaskWorkspace() {
          */
 
         const confirmed =
-          window.confirm(
+          await confirmAction(
             "Complete this task?\n\n" +
               "Confirm that you have verified the technician's submitted work.\n\n" +
               "The task will be marked as completed and no further task lifecycle actions will be available.",
@@ -461,7 +465,7 @@ export function SupervisorTaskWorkspace() {
          */
 
         const confirmed =
-          window.confirm(
+          await confirmAction(
             "Return this task to the technician?\n\n" +
               "The task will move from Pending Verification back to In Progress.\n\n" +
               "Return reason:\n" +
@@ -656,7 +660,7 @@ export function SupervisorTaskWorkspace() {
         }
 
         const confirmed =
-          window.confirm(
+          await confirmAction(
             "Cancel this task?\n\n" +
               "This is a terminal task lifecycle action. The task will be marked as cancelled and cannot continue through the normal work or verification lifecycle.\n\n" +
               "Cancellation reason:\n" +
@@ -792,7 +796,7 @@ export function SupervisorTaskWorkspace() {
         "
       >
         <div className="text-center">
-          <Loader2
+          <LogoLoader
             className="
               mx-auto mb-4
               animate-spin
@@ -1404,7 +1408,7 @@ export function SupervisorTaskWorkspace() {
                           {completingTaskId ===
                           task.id ? (
                             <>
-                              <Loader2
+                              <LogoLoader
                                 size={18}
                                 className="animate-spin"
                                 aria-hidden="true"
@@ -1660,7 +1664,7 @@ export function SupervisorTaskWorkspace() {
                                 {returningTaskId ===
                                 task.id ? (
                                   <>
-                                    <Loader2
+                                    <LogoLoader
                                       size={18}
                                       className="animate-spin"
                                       aria-hidden="true"
@@ -1916,7 +1920,7 @@ export function SupervisorTaskWorkspace() {
                                 {cancellingTaskId ===
                                 task.id ? (
                                   <>
-                                    <Loader2
+                                    <LogoLoader
                                       size={18}
                                       className="animate-spin"
                                       aria-hidden="true"

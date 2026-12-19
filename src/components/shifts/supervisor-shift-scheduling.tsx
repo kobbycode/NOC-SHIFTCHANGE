@@ -1,5 +1,8 @@
 "use client";
 
+import { LogoLoader } from "@/components/layout/logo-loader";
+
+
 import {
   type FormEvent,
   useRef,
@@ -11,9 +14,7 @@ import Link from "next/link";
 import {
   AlertCircle,
   CalendarPlus,
-  CheckCircle2,
-  Loader2,
-  RefreshCw,
+  CheckCircle2,  RefreshCw,
   Users,
 } from "lucide-react";
 
@@ -644,7 +645,7 @@ export function SupervisorShiftScheduling({
             >
               {submitting ? (
                 <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <LogoLoader className="h-4 w-4 animate-spin" />
                   Scheduling Shift...
                 </>
               ) : (

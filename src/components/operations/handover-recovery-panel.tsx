@@ -1,5 +1,7 @@
 "use client";
 
+import { LogoLoader } from "@/components/layout/logo-loader";
+
 // Phase 8C.6 — the operator surface for abandoning a stalled equal handover.
 //
 // The panel is deliberately thin: it never decides authority, never derives a
@@ -699,7 +701,7 @@ export function HandoverRecoveryPanel({
           disabled={refreshing}
           className="inline-flex items-center gap-2 rounded-lg border bg-[var(--surface)] px-2.5 py-1.5 text-xs font-medium hover:bg-[var(--elevated)] disabled:opacity-50 dark:bg-slate-950 dark:hover:bg-slate-900"
         >
-          <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} />
+          {refreshing ? <LogoLoader size={14} /> : <RefreshCw className="h-3.5 w-3.5" />}
           Refresh recovery state
         </button>
       </div>

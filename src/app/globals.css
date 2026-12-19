@@ -1634,3 +1634,30 @@ a[href] {
 @media (prefers-reduced-motion: reduce) {
   .notification-shortcut { transition: none; }
 }
+
+/* Shared ShiftChange loading and action dialogs */
+.logo-loader { display: inline-block; flex: none; vertical-align: middle; animation: none !important; }
+.logo-loader-mark { transform-origin: center; animation: brand-mark-pulse 1.4s ease-in-out infinite; }
+@keyframes brand-mark-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: .65; transform: scale(.88); }
+}
+.brand-loading { display: flex; min-height: 12rem; align-items: center; justify-content: center; flex-direction: column; gap: .85rem; color: var(--muted); font-size: .875rem; }
+.brand-loading-full { min-height: 100vh; background: var(--background); }
+.action-dialog-overlay { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 1rem; background: rgb(20 24 32 / .55); }
+.action-dialog { width: min(100%, 26rem); max-height: calc(100vh - 2rem); overflow: auto; padding: 1.5rem; border: 1px solid var(--border); border-radius: 1.25rem; background: var(--surface); color: var(--foreground); box-shadow: 0 20px 60px rgb(0 0 0 / .22); }
+.action-dialog-icon { display: grid; place-items: center; width: 2.8rem; height: 2.8rem; margin-bottom: .9rem; border-radius: .9rem; background: var(--elevated); color: var(--foreground); }
+.action-dialog[data-tone="danger"] .action-dialog-icon { color: #b45309; background: color-mix(in srgb, #d97706 14%, var(--surface)); }
+.action-dialog[data-tone="success"] .action-dialog-icon { color: #16816e; background: color-mix(in srgb, #16816e 14%, var(--surface)); }
+.action-dialog h2 { font-size: 1.2rem; font-weight: 650; letter-spacing: -.025em; }
+.action-dialog p { margin-top: .5rem; color: var(--muted); font-size: .9rem; line-height: 1.55; white-space: pre-line; overflow-wrap: anywhere; }
+.action-dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .6rem; margin-top: 1.4rem; }
+.action-dialog-actions button { min-height: 2.75rem; padding: .55rem 1rem; border: 1px solid var(--border); border-radius: .7rem; font-size: .875rem; font-weight: 600; cursor: pointer; }
+.action-dialog-cancel { background: var(--surface); color: var(--foreground); }
+.action-dialog-cancel:hover { background: var(--elevated); }
+.action-dialog-confirm { background: var(--accent); color: #151a26; border-color: transparent !important; }
+.action-dialog-confirm:hover { background: var(--accent-hover); }
+.action-dialog-actions button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) {
+  .logo-loader-mark { animation: none; }
+}

@@ -1,5 +1,10 @@
 "use client";
 
+import { LogoLoader } from "@/components/layout/logo-loader";
+
+
+import { useConfirmAction } from "@/components/layout/action-dialog-provider";
+
 import {
   useCallback,
   useEffect,
@@ -13,7 +18,6 @@ import Link from "next/link";
 import {
   AlertCircle,
   CalendarClock,
-  Loader2,
   RefreshCw,
   Users,
 } from "lucide-react";
@@ -142,6 +146,7 @@ function formatActivationState(
 }
 
 export function SupervisorShiftWorkspace() {
+  const confirmAction = useConfirmAction();
   const [shifts, setShifts] =
     useState<Shift[]>([]);
 
@@ -453,7 +458,7 @@ export function SupervisorShiftWorkspace() {
       return;
     }
 
-    const confirmed = window.confirm(
+    const confirmed = await confirmAction(
       "Begin handover for this active shift? The shift will move to Handover Pending.",
     );
 
@@ -512,7 +517,7 @@ export function SupervisorShiftWorkspace() {
       return;
     }
 
-    const confirmed = window.confirm(
+    const confirmed = await confirmAction(
       "Complete this shift? This will end the current operational shift and advance the operational slot.",
     );
 
@@ -626,7 +631,7 @@ export function SupervisorShiftWorkspace() {
       {loading ? (
         <div className="flex min-h-48 items-center justify-center rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-8 shadow-sm dark:border-slate-800 dark:bg-slate-950">
           <div className="text-center">
-            <Loader2 className="mx-auto h-7 w-7 animate-spin text-[var(--muted)]" />
+            <LogoLoader className="mx-auto h-7 w-7 animate-spin text-[var(--muted)]" />
 
             <p className="mt-3 text-sm text-[var(--muted)] dark:text-slate-400">
               Loading operational shifts...
@@ -896,7 +901,7 @@ export function SupervisorShiftWorkspace() {
                     {lifecycleAction ===
                     "handover" ? (
                       <>
-                        <Loader2 className="h-4 w-4 animate-spin" />
+                        <LogoLoader className="h-4 w-4 animate-spin" />
                         Beginning Handover...
                       </>
                     ) : (
@@ -934,7 +939,7 @@ export function SupervisorShiftWorkspace() {
                     {lifecycleAction ===
                     "complete" ? (
                       <>
-                        <Loader2 className="h-4 w-4 animate-spin" />
+                        <LogoLoader className="h-4 w-4 animate-spin" />
                         Completing Shift...
                       </>
                     ) : (
@@ -955,7 +960,7 @@ export function SupervisorShiftWorkspace() {
 
                 {membersLoading ? (
                   <div className="mt-5 flex items-center gap-3 text-sm text-[var(--muted)] dark:text-slate-400">
-                    <Loader2 className="h-5 w-5 animate-spin" />
+                    <LogoLoader className="h-5 w-5 animate-spin" />
                     Loading membership...
                   </div>
                 ) : membersError ? (

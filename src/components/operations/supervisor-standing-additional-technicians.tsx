@@ -1,5 +1,7 @@
 "use client";
 
+import { useConfirmAction } from "@/components/layout/action-dialog-provider";
+
 import { useEffect, useState } from "react";
 
 import type { TechnicianPairMember } from "@/lib/technician-pairs/technician-pair-display";
@@ -34,6 +36,7 @@ export function SupervisorStandingAdditionalTechnicians({
   pairId: string;
   pairTechnicians: TechnicianPairMember[];
 }) {
+  const confirmAction = useConfirmAction();
   const [roster, setRoster] = useState<RosterEntry[]>([]);
   const [eligible, setEligible] = useState<TechnicianPairMember[]>([]);
   const [selected, setSelected] = useState("");
@@ -114,8 +117,8 @@ export function SupervisorStandingAdditionalTechnicians({
                 <li key={entry.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
                   <span>{entry.technicianName || entry.technicianUid}</span>
                   <button type="button" disabled={saving} className="border border-[var(--border)] px-3 py-1.5 disabled:opacity-50"
-                    onClick={() => {
-                      if (window.confirm("Remove this technician from the standing roster?")) {
+                    onClick={async () => {
+                      if (await confirmAction("Remove this technician from the standing roster?")) {
                         void updateRoster("DELETE", entry.technicianUid);
                       }
                     }}>

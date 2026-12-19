@@ -1,5 +1,8 @@
 "use client";
 
+import { LogoLoader } from "@/components/layout/logo-loader";
+
+
 import {
   useCallback,
   useEffect,
@@ -11,7 +14,6 @@ import {
   AlertCircle,
   CalendarClock,
   ClipboardCheck,
-  Loader2,
   RefreshCw,
   UserCheck,
 } from "lucide-react";
@@ -662,7 +664,7 @@ export function SupervisorAttendanceWorkspace() {
           "
         >
           <div className="text-center">
-            <Loader2
+            <LogoLoader
               className="
                 mx-auto h-7 w-7
                 animate-spin
@@ -967,7 +969,7 @@ export function SupervisorAttendanceWorkspace() {
                   "
                 >
                   <div className="text-center">
-                    <Loader2
+                    <LogoLoader
                       className="
                         mx-auto h-6 w-6
                         animate-spin

@@ -1,5 +1,8 @@
 "use client";
 
+import { LogoLoader } from "@/components/layout/logo-loader";
+
+
 import { LiveShiftClock } from "@/components/dashboards/live-shift-clock";
 
 import {
@@ -16,7 +19,6 @@ import {
   ArrowUpRight,
   CalendarClock,
   CheckCircle2,
-  Loader2,
   Play,
   RefreshCw,
   UserCheck,
@@ -550,7 +552,7 @@ export function TechnicianShiftWorkspace() {
       {loading || (refreshing && !snapshot) ? (
         <div role="status" className="flex min-h-40 items-center justify-center rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6">
           <div className="text-center">
-            <Loader2 className="mx-auto size-6 text-[var(--muted)] motion-safe:animate-spin" aria-hidden="true" />
+            <LogoLoader className="mx-auto size-6 text-[var(--muted)] motion-safe:animate-spin" aria-hidden="true" />
 
             <p className="mt-3 text-sm text-[var(--muted)] dark:text-slate-400">
               Loading your current shift...
@@ -689,7 +691,7 @@ export function TechnicianShiftWorkspace() {
                   className="btn-accent inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold shadow-sm disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {action === "start" ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <LogoLoader className="h-4 w-4 animate-spin" />
                   ) : (
                     <Play className="h-4 w-4" />
                   )}
@@ -722,7 +724,7 @@ export function TechnicianShiftWorkspace() {
                   className="btn-accent inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold shadow-sm disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {action === "join" ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <LogoLoader className="h-4 w-4 animate-spin" />
                   ) : (
                     <UserCheck className="h-4 w-4" />
                   )}
